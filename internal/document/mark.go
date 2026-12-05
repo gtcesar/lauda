@@ -60,7 +60,9 @@ func (d delimiters) find(text string) [][]int {
 // markName accepts a name written with or without the delimiters.
 func (b *Base) markName(name string) string {
 	if inner, ok := strings.CutPrefix(name, b.delimiters.opening); ok {
-		return strings.TrimSuffix(inner, b.delimiters.closing)
+		if inner, ok = strings.CutSuffix(inner, b.delimiters.closing); ok {
+			return inner
+		}
 	}
 	return name
 }

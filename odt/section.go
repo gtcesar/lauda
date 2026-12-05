@@ -789,6 +789,11 @@ func (b *builder) setColumns(props *xmltree.Node, count int, gap lauda.Length) {
 	if count == 0 {
 		if columns != nil {
 			columns.SetAttr("fo:column-gap", centimetres(gap))
+			return
+		}
+		if gap > 0 { // keeps the space for when there are columns
+			columns = b.el("style:columns", "fo:column-count", "1", "fo:column-gap", centimetres(gap))
+			document.InsertAfterAny(props, columns, []string{"background-image"})
 		}
 		return
 	}

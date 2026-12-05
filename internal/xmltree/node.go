@@ -5,7 +5,10 @@
 // elements the library does not know. Only what changes is written again.
 package xmltree
 
-import "strings"
+import (
+	"maps"
+	"strings"
+)
 
 // Kind tells what sort of thing a node is.
 type Kind int
@@ -150,6 +153,58 @@ func (n *Node) OnePrefix(scope *Node, prefixes ...string) {
 				n.attrs[i].Name.Prefix = prefix
 			}
 		}
+	}
+}
+
+// Canonical renames every element and attribute written with another prefix
+// for one of these namespaces, so that finding, setting and removing by name
+// reaches them. prefixes goes from address to the prefix wanted. Only what is
+// renamed is written again.
+func (n *Node) Canonical(prefixes map[string]string) {
+	scope := map[string]string{}
+	for node := n.parent; node != nil; node = node.parent {
+		for _, a := range node.attrs {
+			if _, inner := scope[a.Name.Local]; a.Name.Prefix == "xmlns" && !inner {
+				scope[a.Name.Local] = a.Value
+			}
+		}
+	}
+	n.canonical(prefixes, scope)
+}
+
+func (n *Node) canonical(prefixes, scope map[string]string) {
+	if n.kind != ElementKind {
+		return
+	}
+	copied := false
+	for _, a := range n.attrs {
+		if a.Name.Prefix == "xmlns" {
+			if !copied {
+				scope, copied = maps.Clone(scope), true
+			}
+			scope[a.Name.Local] = a.Value
+		}
+	}
+	// other is the prefix to use instead of this one, if any.
+	other := func(prefix string) (string, bool) {
+		want, known := prefixes[scope[prefix]]
+		return want, known && want != prefix && scope[want] == scope[prefix]
+	}
+	if want, found := other(n.name.Prefix); found && n.name.Prefix != "" {
+		n.name.Prefix = want
+		n.rawStart, n.rawEnd, n.selfClosing = nil, nil, false
+	}
+	for i, a := range n.attrs {
+		if a.Name.Prefix == "" || a.Name.Prefix == "xmlns" {
+			continue
+		}
+		if want, found := other(a.Name.Prefix); found {
+			n.touch()
+			n.attrs[i].Name.Prefix = want
+		}
+	}
+	for _, child := range n.children {
+		child.canonical(prefixes, scope)
 	}
 }
 

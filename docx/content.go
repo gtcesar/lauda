@@ -40,6 +40,13 @@ func (d *Document) builder(part string) (*builder, *xmltree.Node, error) {
 	if root.Namespace() != transitional || prefix == "" {
 		return nil, nil, fmt.Errorf("%w: creating content in %s", lauda.ErrUnsupported, part)
 	}
+	if !d.canonical[root] {
+		if d.canonical == nil {
+			d.canonical = map[*xmltree.Node]bool{}
+		}
+		d.canonical[root] = true
+		root.Canonical(map[string]string{transitional: prefix})
+	}
 	return &builder{doc: d, part: part, prefix: prefix + ":"}, root, nil
 }
 
@@ -261,7 +268,7 @@ func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 // textProps builds the w:rPr of a style, in the order of the schema.
 // The names Word gives to the lines under text.
 var underlines = map[lauda.UnderlineStyle]string{
-	lauda.UnderlineSingle: "single", lauda.UnderlineDouble: "double", lauda.UnderlineThick: "thick",
+	lauda.UnderlineDefault: "single", lauda.UnderlineSingle: "single", lauda.UnderlineDouble: "double", lauda.UnderlineThick: "thick",
 	lauda.UnderlineDotted: "dotted", lauda.UnderlineDashed: "dash", lauda.UnderlineWavy: "wave",
 	lauda.UnderlineWords: "words",
 }
@@ -278,7 +285,7 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 		}
 	}
 	if s.Font != "" {
-		props.Append(b.el("rFonts", "ascii", s.Font, "hAnsi", s.Font, "cs", s.Font))
+		props.Append(b.el("rFonts", "ascii", s.Font, "hAnsi", s.Font, "eastAsia", s.Font, "cs", s.Font))
 	}
 	// The "Cs" twins apply the same to complex scripts, such as Arabic.
 	if s.Bold {
@@ -317,7 +324,7 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 		props.Append(b.el("sz", "val", half))
 		props.Append(b.el("szCs", "val", half))
 	}
-	if s.Underline || s.UnderlineStyle != lauda.UnderlineSingle {
+	if s.Underline || s.UnderlineStyle != lauda.UnderlineDefault {
 		props.Append(b.el("u", "val", underlines[s.UnderlineStyle]))
 	}
 	// Shading takes any colour; the highlighter of Word has only sixteen.

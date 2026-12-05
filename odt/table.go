@@ -26,12 +26,14 @@ type table struct {
 	node       *xmltree.Node
 	borders    bool
 	columns    int
-	headerRows *xmltree.Node // table:table-header-rows, while it can still grow
-	body       bool          // an ordinary row was already added
-	existing   bool          // found in the document: rows follow the last one
-	pending    map[int]span  // by starting column
-	width      lauda.Length  // sum of the columns
-	unsized    bool          // a column has no width
+	headerRows *xmltree.Node  // table:table-header-rows, while it can still grow
+	body       bool           // an ordinary row was already added
+	existing   bool           // found in the document: rows follow the last one
+	pending    map[int]span   // by starting column
+	widths     []lauda.Length // of each column; zero if not said
+	// Columns whose width is a share of a merged cell, until a cell of their own
+	// says it.
+	shared map[int]bool
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
@@ -65,7 +67,7 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		}
 		return document.CheckTable(node, "table-row", "table-cell", "covered-table-cell")
 	})
-	t := &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
+	t := &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}, shared: map[int]bool{}}
 	// Without a width of its own the table is as wide as its columns, as in a
 	// .docx. They are only known when saving.
 	if s.Width <= 0 {
@@ -87,7 +89,11 @@ func (t *table) fit(align lauda.Align) {
 	case lauda.AlignRight:
 		value = "right"
 	}
-	sized := !t.unsized && t.width > 0
+	var width lauda.Length
+	for _, column := range t.widths {
+		width += column
+	}
+	sized := width > 0 && !slices.Contains(t.widths, 0)
 	if !sized && value == "left" {
 		return
 	}
@@ -106,7 +112,7 @@ func (t *table) fit(align lauda.Align) {
 	}
 	props.SetAttr("table:align", value)
 	if sized {
-		props.SetAttr("style:width", centimetres(t.width))
+		props.SetAttr("style:width", centimetres(width))
 	}
 	t.node.SetAttr("table:style-name", t.auto("table", "", []*xmltree.Node{props}, attrs...))
 	t.doc.core.Changed(t.part)
@@ -295,14 +301,33 @@ func (b *builder) cellProperties(s lauda.CellStyle, framed bool) *xmltree.Node {
 func (t *table) growColumns(total, spanned int, width lauda.Length) {
 	for t.columns < total {
 		column := t.el("table:table-column")
-		if width > 0 {
-			props := t.el("style:table-column-properties", "style:column-width", centimetres(width/lauda.Length(spanned)))
-			column.SetAttr("table:style-name", t.auto("table-column", "", []*xmltree.Node{props}))
+		share := max(width, 0) / lauda.Length(spanned)
+		t.sizeColumn(column, share)
+		if spanned > 1 {
+			t.shared[t.columns] = true
 		}
 		document.InsertAfterAny(t.node, column, []string{"table-column"})
+		t.widths = append(t.widths, share)
 		t.columns++
-		t.width += max(width, 0) / lauda.Length(spanned)
-		t.unsized = t.unsized || width <= 0
+	}
+	if spanned == 1 && width > 0 && t.shared[total-1] {
+		var columns []*xmltree.Node
+		for _, child := range t.node.Children() {
+			if child.Is("table:table-column") {
+				columns = append(columns, child)
+			}
+		}
+		t.sizeColumn(columns[total-1], width)
+		t.widths[total-1] = width
+		delete(t.shared, total-1)
+	}
+}
+
+// sizeColumn gives a column its width, if there is one.
+func (t *table) sizeColumn(column *xmltree.Node, width lauda.Length) {
+	if width > 0 {
+		props := t.el("style:table-column-properties", "style:column-width", centimetres(width))
+		column.SetAttr("table:style-name", t.auto("table-column", "", []*xmltree.Node{props}))
 	}
 }
 

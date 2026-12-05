@@ -77,6 +77,19 @@ func (d *Document) builder(part string) (*builder, error) {
 			return nil, fmt.Errorf("%w: prefix %q in %s", lauda.ErrUnsupported, ns.prefix, part)
 		}
 	}
+	// Another prefix for a namespace the library writes would hide from it what
+	// is already there.
+	if !d.canonical[root] {
+		if d.canonical == nil {
+			d.canonical = map[*xmltree.Node]bool{}
+		}
+		d.canonical[root] = true
+		wanted := map[string]string{}
+		for _, ns := range namespaces {
+			wanted[ns.uri] = ns.prefix
+		}
+		root.Canonical(wanted)
+	}
 	return &builder{doc: d, part: part, root: root}, nil
 }
 
@@ -278,6 +291,8 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 			family = "'" + family + "'"
 		}
 		props.SetAttr("fo:font-family", family)
+		props.SetAttr("style:font-family-asian", family)
+		props.SetAttr("style:font-family-complex", family)
 	}
 	if s.Size > 0 {
 		all("font-size", strconv.FormatFloat(s.Size, 'f', -1, 64)+"pt")
@@ -288,8 +303,12 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	if s.Italic {
 		all("font-style", "italic")
 	}
-	if s.Underline || s.UnderlineStyle != lauda.UnderlineSingle {
+	if s.Underline || s.UnderlineStyle != lauda.UnderlineDefault {
+		// The kind and the mode are said even when usual, so that they replace
+		// the ones of the text around.
 		line, width := "solid", "auto"
+		props.SetAttr("style:text-underline-type", "single")
+		props.SetAttr("style:text-underline-mode", "continuous")
 		switch s.UnderlineStyle {
 		case lauda.UnderlineDouble:
 			props.SetAttr("style:text-underline-type", "double")
@@ -310,6 +329,7 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	}
 	if s.Strike || s.DoubleStrike {
 		props.SetAttr("style:text-line-through-style", "solid")
+		props.SetAttr("style:text-line-through-type", "single")
 	}
 	if s.DoubleStrike {
 		props.SetAttr("style:text-line-through-type", "double")

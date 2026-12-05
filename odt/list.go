@@ -23,7 +23,12 @@ type list struct {
 
 // AddList starts a list. Items are added where the container is writing.
 func (c *container) AddList(style ...lauda.ListStyle) lauda.List {
-	return &list{container: c, style: document.First(style)}
+	asked := document.First(style)
+	if err := document.CheckList(asked); err != nil {
+		c.doc.core.Fail(err)
+		asked = lauda.ListStyle{}
+	}
+	return &list{container: c, style: asked}
 }
 
 // AddItem appends an item to the list.
@@ -100,10 +105,6 @@ func lastChild(node *xmltree.Node, name string) *xmltree.Node {
 func (l *list) newStyle() {
 	c := l.container
 	asked := l.style
-	if err := document.CheckList(asked); err != nil {
-		c.doc.core.Fail(err)
-		asked = lauda.ListStyle{}
-	}
 	l.name = c.doc.newName("LList")
 	style := c.el("text:list-style", "style:name", l.name)
 	for depth := range 9 {
@@ -119,8 +120,8 @@ func (l *list) newStyle() {
 			if found.After != "" {
 				level.SetAttr("style:num-suffix", found.After)
 			}
-			if found.Parents {
-				level.SetAttr("text:display-levels", number)
+			if found.Outer > 0 {
+				level.SetAttr("text:display-levels", strconv.Itoa(found.Outer+1))
 			}
 			if found.Start != 1 {
 				level.SetAttr("text:start-value", strconv.Itoa(found.Start))
@@ -132,7 +133,7 @@ func (l *list) newStyle() {
 		props := c.el("style:list-level-properties", "text:list-level-position-and-space-mode", "label-alignment")
 		indent := centimetres(found.Indent)
 		props.Append(c.el("style:list-level-label-alignment", "text:label-followed-by", "listtab",
-			"text:list-tab-stop-position", indent, "fo:text-indent", "-0.635cm", "fo:margin-left", indent))
+			"text:list-tab-stop-position", indent, "fo:text-indent", centimetres(-found.Hanging), "fo:margin-left", indent))
 		level.Append(props)
 		style.Append(level)
 	}

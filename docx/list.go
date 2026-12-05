@@ -27,7 +27,12 @@ type list struct {
 
 // AddList starts a list. Items are added where the container is writing.
 func (c *container) AddList(style ...lauda.ListStyle) lauda.List {
-	return &list{container: c, style: first(style)}
+	asked := first(style)
+	if err := document.CheckList(asked); err != nil {
+		c.doc.core.Fail(err)
+		asked = lauda.ListStyle{}
+	}
+	return &list{container: c, style: asked}
 }
 
 // AddItem appends an item to the list.
@@ -110,9 +115,9 @@ func (b *builder) level(style lauda.ListStyle, depth int) *xmltree.Node {
 	if l.Bullet == "" {
 		format = pageNumberFormats[l.Format]
 		own := "%" + strconv.Itoa(depth+1)
-		if l.Parents {
+		if l.Outer > 0 {
 			var all []string
-			for i := range depth + 1 {
+			for i := depth - l.Outer; i <= depth; i++ {
 				all = append(all, "%"+strconv.Itoa(i+1))
 			}
 			own = strings.Join(all, ".")
@@ -121,7 +126,7 @@ func (b *builder) level(style lauda.ListStyle, depth int) *xmltree.Node {
 	}
 	level := b.el("lvl", "ilvl", strconv.Itoa(depth))
 	props := b.el("pPr")
-	props.Append(b.el("ind", "left", twips(l.Indent), "hanging", "360"))
+	props.Append(b.el("ind", "left", twips(l.Indent), "hanging", twips(l.Hanging)))
 	level.Append(
 		b.el("start", "val", strconv.Itoa(l.Start)),
 		b.el("numFmt", "val", format),

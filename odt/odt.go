@@ -27,6 +27,7 @@ type Document struct {
 	styles    map[string]string       // automatic styles already written
 	media     map[[32]byte]string     // images added so far, by their checksum
 	pending   *xmltree.Node           // empty paragraph that starts a new section
+	canonical map[*xmltree.Node]bool  // parts whose prefixes were made one
 	distances map[string]lauda.Length // header distances asked before the header
 	bookmarks map[string]bool         // names of the bookmarks; nil before looking
 }

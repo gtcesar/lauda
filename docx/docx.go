@@ -11,6 +11,7 @@ import (
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/pack"
+	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
 // Document is an open .docx. It has every method of lauda.Editor, documented
@@ -21,9 +22,10 @@ type Document struct {
 
 	mainPart string
 
-	media     map[[32]byte]string // images added so far, by their checksum
-	images    map[string]int      // last number of a picture file, by extension
-	drawingID int                 // last id used by a drawing; 0 before looking
+	media     map[[32]byte]string    // images added so far, by their checksum
+	images    map[string]int         // last number of a picture file, by extension
+	drawingID int                    // last id used by a drawing; 0 before looking
+	canonical map[*xmltree.Node]bool // parts whose prefixes were made one
 
 	bookmarks  map[string]bool // names of the bookmarks; nil before looking
 	bookmarkID int             // last id used by a bookmark

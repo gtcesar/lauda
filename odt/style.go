@@ -310,7 +310,7 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 		props.RemoveAttr("fo:text-transform")
 	}
 	// A line is described by several attributes: those of the old one go.
-	if style.Underline || style.UnderlineStyle != lauda.UnderlineSingle {
+	if style.Underline || style.UnderlineStyle != lauda.UnderlineDefault {
 		props.RemoveAttr("style:text-underline-type")
 		props.RemoveAttr("style:text-underline-mode")
 	}

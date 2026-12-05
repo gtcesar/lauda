@@ -67,6 +67,9 @@ func CheckPage(style lauda.PageStyle) error {
 	if style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom {
 		return fmt.Errorf("%w: vertical alignment %d", lauda.ErrInvalidStyle, style.VAlign)
 	}
+	if style.Orientation < lauda.OrientationDefault || style.Orientation > lauda.Landscape {
+		return fmt.Errorf("%w: orientation %d", lauda.ErrInvalidStyle, style.Orientation)
+	}
 	return checkBorders(style.Borders)
 }
 
@@ -114,7 +117,7 @@ func CheckText(style lauda.TextStyle) error {
 	if style.Strike && style.DoubleStrike {
 		return fmt.Errorf("%w: single and double strike together", lauda.ErrInvalidStyle)
 	}
-	if style.UnderlineStyle < lauda.UnderlineSingle || style.UnderlineStyle > lauda.UnderlineWords {
+	if style.UnderlineStyle < lauda.UnderlineDefault || style.UnderlineStyle > lauda.UnderlineWords {
 		return fmt.Errorf("%w: underline style %d", lauda.ErrInvalidStyle, style.UnderlineStyle)
 	}
 	if style.LetterSpacing < -maxLetterSpacing || style.LetterSpacing > maxLetterSpacing {
@@ -138,6 +141,9 @@ const (
 func CheckParagraph(style lauda.ParagraphStyle) error {
 	refuse := func(format string, args ...any) error {
 		return fmt.Errorf("%w: "+format, append([]any{lauda.ErrInvalidStyle}, args...)...)
+	}
+	if style.Align < lauda.AlignDefault || style.Align > lauda.AlignJustify {
+		return refuse("alignment %d", style.Align)
 	}
 	if style.SpaceBefore < 0 || style.SpaceAfter < 0 {
 		return refuse("negative space around a paragraph")
@@ -215,7 +221,7 @@ func CheckNamed(style lauda.NamedStyle) error {
 
 // CheckTableStyle refuses formatting of a table that cannot be written.
 func CheckTableStyle(style lauda.TableStyle) error {
-	if style.Width < 0 || style.Align < lauda.AlignDefault || style.Align > lauda.AlignJustify {
+	if style.Width < 0 || style.Align < lauda.AlignDefault || style.Align > lauda.AlignRight {
 		return fmt.Errorf("%w: table width or alignment", lauda.ErrInvalidStyle)
 	}
 	return nil
@@ -304,6 +310,9 @@ func CheckList(style lauda.ListStyle) error {
 			return refuse("pattern %q needs one %%", level.Pattern)
 		}
 	}
+	if style.Start > 1 && Level(style, 0).Bullet != "" {
+		return refuse("a list that starts with a symbol has no first number")
+	}
 	return nil
 }
 
@@ -312,9 +321,13 @@ type ListLevel struct {
 	Bullet        string // "" for a numbered level
 	Format        lauda.NumberFormat
 	Before, After string // text around the number
-	Parents       bool
-	Start         int
-	Indent        lauda.Length
+	// Outer is how many numbers of the levels around come first. They stop at a
+	// level that has a symbol, which gives no number.
+	Outer  int
+	Start  int
+	Indent lauda.Length
+	// Hanging is how far left of the text the symbol starts.
+	Hanging lauda.Length
 }
 
 // Symbols and numbers that repeat every three levels.
@@ -333,6 +346,8 @@ func Level(style lauda.ListStyle, depth int) ListLevel {
 	if level.Indent == 0 {
 		level.Indent = lauda.Inch(0.5 * float64(depth+1))
 	}
+	// A quarter of an inch, but never out of the margin.
+	level.Hanging = min(lauda.Inch(0.25), level.Indent)
 	numbered := asked.Format != lauda.FormatDefault || asked.Pattern != "" || asked.Parents || asked.Start != 0
 	if asked.Bullet != "" || (!numbered && style.Kind == lauda.Bullets) {
 		level.Bullet = cmp.Or(asked.Bullet, bullets[depth%3])
@@ -340,7 +355,9 @@ func Level(style lauda.ListStyle, depth int) ListLevel {
 	}
 	level.Format = cmp.Or(asked.Format, numbers[depth%3])
 	level.Before, level.After, _ = strings.Cut(cmp.Or(asked.Pattern, "%."), "%")
-	level.Parents = asked.Parents && depth > 0
+	for asked.Parents && level.Outer < depth && Level(style, depth-1-level.Outer).Bullet == "" {
+		level.Outer++
+	}
 	if depth == 0 && style.Start > 0 {
 		level.Start = style.Start
 	}

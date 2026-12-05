@@ -94,7 +94,7 @@ func TestDefaultText(t *testing.T) {
 	if err := doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 12, Italic: true}); err != nil {
 		t.Fatal(err)
 	}
-	want := `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:i/><w:iCs/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>`
+	want := `<w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:eastAsia="Arial" w:cs="Arial"/><w:i/><w:iCs/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr>`
 	if got := part(t, doc, "word/styles.xml"); !strings.Contains(got, want) {
 		t.Error(got)
 	}

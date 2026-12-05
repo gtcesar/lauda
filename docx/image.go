@@ -30,7 +30,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 
 // setImage is SetImage in the whole document or in a scope.
 func (d *Document) setImage(scope *document.Scope, name string, data []byte, style []lauda.ImageStyle) (int, error) {
-	picture, size, err := d.picture(data, first(style))
+	picture, size, err := d.picture(data, first(style), nil)
 	if err != nil {
 		return 0, err
 	}
@@ -38,12 +38,20 @@ func (d *Document) setImage(scope *document.Scope, name string, data []byte, sty
 	if _, _, err := d.builder(d.mainPart); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
+	ready := func(part string) error {
+		_, _, err := d.builder(part)
+		return err
+	}
+	return d.core.ReplaceMarks(scope, name, ready, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
 		b, _, err := d.builder(part)
 		if err != nil {
 			return err
 		}
-		drawing, err := b.drawing(picture, size)
+		width, height, err := picture.Size(size.place, d.widthAround(node))
+		if err != nil {
+			return err
+		}
+		drawing, err := b.drawing(picture, extent{width, height, size.place})
 		if err != nil {
 			return err
 		}
@@ -67,12 +75,20 @@ type extent struct {
 	place         lauda.ImageStyle // where a floating image goes
 }
 
-func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Picture, extent, error) {
+// picture reads an image and sizes it for the place of node, or for the end of
+// the document if there is none yet.
+func (d *Document) picture(data []byte, style lauda.ImageStyle, node *xmltree.Node) (document.Picture, extent, error) {
 	picture, err := document.ReadPicture(data)
 	if err != nil {
 		return picture, extent{}, err
 	}
-	width, height, err := picture.Size(style, columnWidth(d.lastSection()))
+	var room lauda.Length
+	if node != nil {
+		room = d.widthAround(node)
+	} else {
+		room = columnWidth(d.lastSection())
+	}
+	width, height, err := picture.Size(style, room)
 	return picture, extent{width, height, style}, err
 }
 
@@ -276,7 +292,7 @@ func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 // problem is reported when the document is saved.
 func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
 	p.doc.core.Writing(p.node)
-	picture, size, err := p.doc.picture(data, first(style))
+	picture, size, err := p.doc.picture(data, first(style), p.node)
 	if err != nil {
 		p.doc.core.Fail(err)
 		return p

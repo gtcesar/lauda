@@ -188,7 +188,16 @@ func (in inliner) merge(base, run *xmltree.Node) error {
 			}
 		}
 	}
+	around := set["lang"]
 	add(own, nil)
+	// A language says nothing about the other scripts: theirs stays.
+	if lang := set["lang"]; around != nil && lang != around {
+		for _, a := range around.Attrs() {
+			if _, said := lang.Attr(a.Name.String()); !said {
+				lang.SetAttr(a.Name.String(), a.Value)
+			}
+		}
+	}
 
 	merged := xmltree.NewElement(base.Name().String())
 	for _, name := range runProperties {

@@ -110,7 +110,8 @@ type TextStyle struct {
 type UnderlineStyle int
 
 const (
-	UnderlineSingle UnderlineStyle = iota // the one of Underline
+	UnderlineDefault UnderlineStyle = iota // as Underline says
+	UnderlineSingle
 	UnderlineDouble
 	UnderlineThick
 	UnderlineDotted

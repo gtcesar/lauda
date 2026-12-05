@@ -32,7 +32,7 @@ func TestTableLayoutAndDirection(t *testing.T) {
 			// A row appended later may change the rule.
 			tableIn(t, template(t, doc)).AddRow(lauda.RowStyle{Height: lauda.Cm(2)})
 			xml := mainXML(t, reopen(t, doc))
-			want := `<w:trHeight w:val="1134"/>`
+			want := `<w:trHeight w:val="1134" w:hRule="atLeast"/>`
 			if name == "odt" {
 				want = `style:min-row-height="2cm"`
 			}

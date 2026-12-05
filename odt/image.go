@@ -17,12 +17,20 @@ type extent struct {
 	place         lauda.ImageStyle // where a floating image goes
 }
 
-func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Picture, extent, error) {
+// picture reads an image and sizes it for the place of node, or for the end of
+// the document if there is none yet.
+func (d *Document) picture(data []byte, style lauda.ImageStyle, node *xmltree.Node) (document.Picture, extent, error) {
 	picture, err := document.ReadPicture(data)
 	if err != nil {
 		return picture, extent{}, err
 	}
-	width, height, err := picture.Size(style, d.lastColumnWidth())
+	var room lauda.Length
+	if node != nil {
+		room = d.widthAround(node)
+	} else {
+		room = d.lastColumnWidth()
+	}
+	width, height, err := picture.Size(style, room)
 	return picture, extent{width, height, style}, err
 }
 
@@ -114,7 +122,7 @@ func (b *builder) float(frame *xmltree.Node, place lauda.ImageStyle) {
 // AddImage appends an image to the line. A problem is reported on Save.
 func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
 	p.doc.core.Writing(p.node)
-	picture, size, err := p.doc.picture(data, document.First(style))
+	picture, size, err := p.doc.picture(data, document.First(style), p.node)
 	if err == nil {
 		var frame *xmltree.Node
 		if frame, err = p.frame(picture, size); err == nil {
@@ -136,19 +144,27 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 
 // setImage is SetImage in the whole document or in a scope.
 func (d *Document) setImage(scope *document.Scope, name string, data []byte, style []lauda.ImageStyle) (int, error) {
-	picture, size, err := d.picture(data, document.First(style))
+	picture, size, err := d.picture(data, document.First(style), nil)
 	if err != nil {
 		return 0, err
 	}
 	if _, err := d.builder(contentName); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
+	ready := func(part string) error {
+		_, err := d.builder(part)
+		return err
+	}
+	return d.core.ReplaceMarks(scope, name, ready, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
 		b, err := d.builder(part)
 		if err != nil {
 			return err
 		}
-		frame, err := b.frame(picture, size)
+		width, height, err := picture.Size(size.place, d.widthAround(node))
+		if err != nil {
+			return err
+		}
+		frame, err := b.frame(picture, extent{width, height, size.place})
 		if err != nil {
 			return err
 		}

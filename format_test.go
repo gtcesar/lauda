@@ -119,7 +119,7 @@ func TestTextFormatsInStyles(t *testing.T) {
 func TestTextFormatsRefused(t *testing.T) {
 	for _, style := range []lauda.TextStyle{
 		{Background: "yellow"}, {Position: 7}, {Caps: true, SmallCaps: true},
-		{Strike: true, DoubleStrike: true}, {UnderlineStyle: 7}, {UnderlineStyle: -1},
+		{Strike: true, DoubleStrike: true}, {UnderlineStyle: 8}, {UnderlineStyle: -1},
 		{LetterSpacing: lauda.Pt(1585)}, {Language: "portuguese"}, {Language: "pt_BR"},
 	} {
 		for name, doc := range blankEditors(t) {
@@ -183,7 +183,7 @@ func TestUnderlineOfDefaultsReplaced(t *testing.T) {
 		}
 	}
 	xml := part(t, doc, "styles.xml")
-	for _, old := range []string{"underline-type", "underline-mode", "line-through-type"} {
+	for _, old := range []string{`underline-type="double"`, "skip-white-space", `line-through-type="double"`} {
 		if strings.Contains(xml, old) {
 			t.Errorf("%s stayed: %s", old, xml)
 		}

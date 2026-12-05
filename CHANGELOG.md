@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.0.1 — 2026-12-05
+
+Fixes from two independent reviews of 1.0.0.
+
+### Changed
+
+- `UnderlineDefault` is the new zero value of `UnderlineStyle`, so `UnderlineSingle` now
+  underlines by itself, as the other lines do. The numbers of the constants moved by one:
+  code that uses their names is not affected.
+- Styles that were ignored now make `Save` return `ErrInvalidStyle`: an unknown paragraph
+  alignment or page orientation, a justified table, `ListStyle.Start` above 1 on a first
+  level with a bullet, and an invalid `ListStyle` on a list that gets no items.
+
+### Fixed
+
+- A document that writes a namespace under a second prefix no longer gets a repeated
+  element or attribute when pages, rows or lists are changed.
+- `SetImage` changes nothing when one of the parts holding the mark cannot take a picture.
+- A floating image placed too far away is refused instead of making an invalid file.
+- A picture without a size fits the column of its own section, not of the last one.
+- Columns under a merged title keep the widths of their own cells.
+- In `.odt`, `ColumnGap` set before `Columns` is kept, and single underline or strike
+  replaces a double one coming from the text around a mark.
+- In `.docx`, the languages of Asian and right to left text survive `SetInline`, and a
+  font also applies to Asian text, as it now does in `.odt` too.
+- Outer numbers stop at a level with a bullet, and a bullet no longer passes the left
+  margin when its indent is small.
+- A name given with only the opening delimiter is not read as the mark.
+
 ## 1.0.0 — 2026-12-05
 
 First stable version: from here on, 1.x versions do not break code written for 1.0.

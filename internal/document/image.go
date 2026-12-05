@@ -181,6 +181,8 @@ func checkPlacement(style lauda.ImageStyle) error {
 		return refuse("an image is aligned left, center or right")
 	case style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom:
 		return refuse("vertical alignment of an image")
+	case max(style.X, -style.X) > math.MaxInt32 || max(style.Y, -style.Y) > math.MaxInt32:
+		return refuse("image placed more than 59 metres away")
 	case style.Wrap == lauda.WrapInline && (style.X != 0 || style.Y != 0 || style.FromPage ||
 		style.Align != lauda.AlignDefault || style.VAlign != lauda.VAlignDefault):
 		return refuse("only a floating image has a place of its own")

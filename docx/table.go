@@ -31,6 +31,9 @@ type table struct {
 	pending    map[int]span // by starting column
 	body       bool         // an ordinary row was already added
 	existing   bool         // found in the document: rows follow the last one
+	// Columns whose width is a share of a merged cell, until a cell of their own
+	// says it.
+	shared map[int]bool
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
@@ -89,7 +92,7 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		}
 		return document.CheckTable(node, "tr", "tc")
 	})
-	return &table{builder: c.builder, node: node, grid: grid, pending: map[int]span{}}
+	return &table{builder: c.builder, node: node, grid: grid, pending: map[int]span{}, shared: map[int]bool{}}
 }
 
 type row struct {
@@ -252,7 +255,14 @@ func (t *table) growGrid(total, columns int, width lauda.Length) {
 		if width > 0 {
 			column.SetAttr(t.prefix+"w", twips(width/lauda.Length(columns)))
 		}
+		if columns > 1 {
+			t.shared[len(t.grid.Children())] = true
+		}
 		t.grid.Append(column)
+	}
+	if columns == 1 && width > 0 && t.shared[total-1] {
+		t.grid.Children()[total-1].SetAttr(t.prefix+"w", twips(width))
+		delete(t.shared, total-1)
 	}
 }
 
@@ -261,9 +271,11 @@ var directions = map[lauda.TextDirection]string{lauda.TextBottomToTop: "btLr", l
 // height writes the height of a row.
 func (b *builder) height(s lauda.RowStyle) *xmltree.Node {
 	node := b.el("trHeight", "val", twips(s.Height))
+	rule := "atLeast"
 	if s.ExactHeight {
-		node.SetAttr(b.prefix+"hRule", "exact")
+		rule = "exact"
 	}
+	node.SetAttr(b.prefix+"hRule", rule)
 	return node
 }
 

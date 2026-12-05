@@ -233,6 +233,7 @@ row.AddCell(lauda.Cm(6), lauda.CellStyle{Background: "BBDEFB"}).AddText("Item")
 row.AddCell(lauda.Cm(10)).AddText("Result")
 
 // A mark that is alone in its paragraph can become any content.
+body.AddText("${remarks}")
 doc.SetBlock("remarks", func(c lauda.Container) {
 	c.AddText("Payment in cash.")
 })
@@ -276,7 +277,7 @@ p.AddText(" internal code", lauda.TextStyle{Hidden: true})
 p.AddText(" colour", lauda.TextStyle{Language: "en-GB"}) // for spelling and hyphens
 ```
 
-The underlines are single, double, thick, dotted, dashed, wavy and only under the words.
+`UnderlineStyle` also underlines, without `Underline: true`. The lines are single, double, thick, dotted, dashed, wavy and only under the words.
 Hidden text is not shown nor printed, but it is in the file and `Text()` reads it: it is
 not a way to keep a secret.
 
@@ -561,7 +562,7 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
   ```go
   body.AddList(lauda.ListStyle{Kind: lauda.Numbers, Levels: []lauda.ListLevel{
   	{Format: lauda.FormatUpperRoman, Pattern: "Chapter %"},
-  	{Format: lauda.FormatDecimal, Parents: true}, // 1.1., 1.2.
+  	{Format: lauda.FormatDecimal, Parents: true}, // I.1., I.2.
   	{Bullet: "–"},
   }})
   ```

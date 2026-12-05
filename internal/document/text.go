@@ -249,11 +249,18 @@ type Writer func(node *xmltree.Node, value string)
 // starts, not yet changed, and the text that stays before and after it. The
 // text before has to be written in that node, with write. It returns how many
 // marks were replaced.
-func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, node *xmltree.Node, before, after string, write Writer) error) (int, error) {
+func (b *Base) ReplaceMarks(scope *Scope, name string, ready func(part string) error, place func(part string, node *xmltree.Node, before, after string, write Writer) error) (int, error) {
 	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
+	}
+	for _, s := range stories {
+		if ready != nil && slices.ContainsFunc(s.paragraphs, func(p paragraph) bool { return b.cutter(p.node, name).left() > 0 }) {
+			if err := ready(s.name); err != nil {
+				return 0, err
+			}
+		}
 	}
 	total := 0
 	for _, s := range stories {
