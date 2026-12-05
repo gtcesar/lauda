@@ -124,6 +124,8 @@ func TestParagraphFormatsRefused(t *testing.T) {
 		{Borders: lauda.Borders{Top: lauda.Border{Color: "red"}}},
 		{Borders: lauda.Borders{Top: lauda.Border{None: true, Width: lauda.Pt(1)}}},
 		{Background: "yellow"},
+		{NoSpaceBefore: true, SpaceBefore: lauda.Pt(1)},
+		{NoSpaceAfter: true, SpaceAfter: lauda.Pt(1)},
 	} {
 		for name, doc := range blankEditors(t) {
 			template(t, doc).AddParagraph(style)
@@ -205,6 +207,46 @@ func TestParagraphKeeping(t *testing.T) {
 				if doc.Format() == lauda.DOCX && strings.Count(xml, want) != 2 {
 					t.Errorf("%s: %s", want, xml)
 				}
+			}
+		})
+	}
+}
+
+// Zero is not "inherit": it takes away the space a style would give, wherever
+// the paragraph is written or changed.
+func TestParagraphWithoutSpace(t *testing.T) {
+	none := lauda.ParagraphStyle{NoSpaceBefore: true, NoSpaceAfter: true}
+	for name, doc := range blankEditors(t) {
+		t.Run(name, func(t *testing.T) {
+			wanted := []string{`w:before="0"`, `w:after="0"`}
+			styles := "word/styles.xml"
+			if doc.Format() == lauda.ODT {
+				wanted = []string{`fo:margin-top="0cm"`, `fo:margin-bottom="0cm"`}
+				styles = "styles.xml"
+			}
+			if err := doc.DefineStyle(lauda.NamedStyle{Name: "Tight", Paragraph: none}); err != nil {
+				t.Fatal(err)
+			}
+			body := template(t, doc)
+			// The first text of a cell takes its empty paragraph.
+			body.AddTable().AddRow().AddCell(lauda.Cm(3)).AddParagraph(none).AddText("cell")
+			spaced := body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(10), SpaceAfter: lauda.Pt(10)})
+			spaced.AddText("changed")
+			if err := spaced.SetStyle(none); err != nil {
+				t.Fatal(err)
+			}
+			doc = reopen(t, doc)
+			xml := mainXML(t, doc)
+			has(t, xml, wanted...)
+			has(t, part(t, doc, styles), wanted...)
+			for _, old := range []string{`w:before="200"`, `w:after="200"`, `fo:margin-top="0.3528cm"`} {
+				// In a .odt the style replaced by SetStyle stays, unused.
+				if doc.Format() == lauda.DOCX && strings.Contains(xml, old) {
+					t.Errorf("still has %s", old)
+				}
+			}
+			if doc.Format() == lauda.DOCX && strings.Count(xml, `w:after="0"`) != 2 {
+				t.Errorf("want the cell and the changed paragraph: %s", xml)
 			}
 		})
 	}

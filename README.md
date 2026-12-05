@@ -285,7 +285,9 @@ A style only says what it turns on: it cannot switch off what a named style alre
 
 ### Formatting paragraphs
 
-`lauda.ParagraphStyle` has the alignment, the space before and after, and:
+`lauda.ParagraphStyle` has the alignment, the space before and after, and what follows. A
+`SpaceBefore` or `SpaceAfter` of zero inherits what the style says; to leave no space, as in
+the cells of a table, use `NoSpaceBefore` and `NoSpaceAfter`:
 
 ```go
 body.AddParagraph(lauda.ParagraphStyle{
@@ -571,8 +573,8 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
 - `DefineStyle` with the name of an existing style replaces its whole definition. A style
   cannot be based on itself, directly or through its parents.
 - `SetDefaultText` is the base of the document: styles that set a font or size still win.
-- An empty value means "inherit". There is no way yet to turn bold off, or to set a space
-  of zero, over a style that says otherwise.
+- An empty value means "inherit". There is no way yet to turn bold off over a style that
+  says otherwise; for a space of zero there are `NoSpaceBefore` and `NoSpaceAfter`.
 - Each `AddList` counts on its own; levels go from 0 to 8.
 
 ## 🔗 Links, notes and table of contents

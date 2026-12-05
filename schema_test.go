@@ -30,6 +30,7 @@ func everything(t *testing.T, doc lauda.Editor) {
 		t.Fatal(err)
 	}
 	body.AddHeading(1, "Title")
+	body.AddParagraph(lauda.ParagraphStyle{NoSpaceBefore: true, NoSpaceAfter: true}).AddText("tight")
 	body.AddTOC()
 	paragraph := body.AddParagraph(lauda.ParagraphStyle{
 		Style: "Quote", Align: lauda.AlignJustify, LineSpacing: 1.5, IndentFirstLine: -lauda.Cm(0.5),

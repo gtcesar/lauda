@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0 — 2026-12-05
+
+### Added
+
+- `ParagraphStyle.NoSpaceBefore` and `NoSpaceAfter` leave no space around a paragraph, even
+  if a named style or the document gives some. Giving one together with the length of the
+  same side makes `Save` return `ErrInvalidStyle`.
+
 ## 1.0.1 — 2026-12-05
 
 Fixes from two independent reviews of 1.0.0.

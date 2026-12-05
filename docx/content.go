@@ -203,12 +203,14 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 		props.Append(b.tabStops(s.Tabs))
 	}
 	// Only what was asked: a zero written here would override the named style.
-	if s.SpaceBefore != 0 || s.SpaceAfter != 0 || s.LineSpacing != 0 {
+	before := s.SpaceBefore != 0 || s.NoSpaceBefore
+	after := s.SpaceAfter != 0 || s.NoSpaceAfter
+	if before || after || s.LineSpacing != 0 {
 		spacing := b.el("spacing")
-		if s.SpaceBefore != 0 {
+		if before {
 			spacing.SetAttr(b.prefix+"before", twips(s.SpaceBefore))
 		}
-		if s.SpaceAfter != 0 {
+		if after {
 			spacing.SetAttr(b.prefix+"after", twips(s.SpaceAfter))
 		}
 		if s.LineSpacing != 0 {

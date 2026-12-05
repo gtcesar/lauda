@@ -173,8 +173,13 @@ type ParagraphStyle struct {
 	Align       Align
 	SpaceBefore Length
 	SpaceAfter  Length
-	IndentLeft  Length
-	IndentRight Length
+	// NoSpaceBefore and NoSpaceAfter leave no space, even if a named style or
+	// the document gives some: a SpaceBefore or SpaceAfter of zero inherits it.
+	// Each one cannot go with the length of the same side.
+	NoSpaceBefore bool
+	NoSpaceAfter  bool
+	IndentLeft    Length
+	IndentRight   Length
 	// IndentFirstLine moves the first line in relation to the others. A
 	// negative value leaves it to the left of them (a hanging indent).
 	IndentFirstLine Length

@@ -231,10 +231,10 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle, indent lauda.Length) *x
 	if value, ok := alignments[s.Align]; ok {
 		props.SetAttr("fo:text-align", value)
 	}
-	if s.SpaceBefore != 0 {
+	if s.SpaceBefore != 0 || s.NoSpaceBefore {
 		props.SetAttr("fo:margin-top", centimetres(s.SpaceBefore))
 	}
-	if s.SpaceAfter != 0 {
+	if s.SpaceAfter != 0 || s.NoSpaceAfter {
 		props.SetAttr("fo:margin-bottom", centimetres(s.SpaceAfter))
 	}
 	if s.IndentLeft != 0 {

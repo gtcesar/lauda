@@ -148,6 +148,9 @@ func CheckParagraph(style lauda.ParagraphStyle) error {
 	if style.SpaceBefore < 0 || style.SpaceAfter < 0 {
 		return refuse("negative space around a paragraph")
 	}
+	if style.NoSpaceBefore && style.SpaceBefore != 0 || style.NoSpaceAfter && style.SpaceAfter != 0 {
+		return refuse("both a space and no space on one side of a paragraph")
+	}
 	if !(style.LineSpacing >= 0 && style.LineSpacing <= maxSpacing) {
 		return refuse("line spacing %v", style.LineSpacing)
 	}
