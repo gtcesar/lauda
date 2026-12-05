@@ -116,27 +116,44 @@ func (c *container) add(block *xmltree.Node) {
 
 // AddParagraph appends an empty paragraph.
 func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph {
-	s := first(style)
 	p := c.el("p")
-	props := c.el("pPr")
-	if s.KeepNext {
-		props.Append(c.el("keepNext"))
-	}
-	if s.PageBreakBefore {
-		props.Append(c.el("pageBreakBefore"))
-	}
-	if s.SpaceBefore != 0 || s.SpaceAfter != 0 {
-		props.Append(c.el("spacing", "before", twips(s.SpaceBefore), "after", twips(s.SpaceAfter)))
-	}
-	if s.IndentLeft != 0 {
-		props.Append(c.el("ind", "left", twips(s.IndentLeft)))
-	}
-	if value, ok := alignments[s.Align]; ok {
-		props.Append(c.el("jc", "val", value))
-	}
-	appendIfFilled(p, props)
+	appendIfFilled(p, c.paragraphProps(first(style)))
 	c.add(p)
 	return &paragraph{builder: c.builder, node: p}
+}
+
+// paragraphProps builds the w:pPr of a style, in the order of the schema.
+func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
+	props := b.el("pPr")
+	if s.Style != "" {
+		if id, ok := b.styleRef(s.Style, false); ok {
+			props.Append(b.el("pStyle", "val", id))
+		}
+	}
+	if s.KeepNext {
+		props.Append(b.el("keepNext"))
+	}
+	if s.PageBreakBefore {
+		props.Append(b.el("pageBreakBefore"))
+	}
+	// Only what was asked: a zero written here would override the named style.
+	if s.SpaceBefore != 0 || s.SpaceAfter != 0 {
+		spacing := b.el("spacing")
+		if s.SpaceBefore != 0 {
+			spacing.SetAttr(b.prefix+"before", twips(s.SpaceBefore))
+		}
+		if s.SpaceAfter != 0 {
+			spacing.SetAttr(b.prefix+"after", twips(s.SpaceAfter))
+		}
+		props.Append(spacing)
+	}
+	if s.IndentLeft != 0 {
+		props.Append(b.el("ind", "left", twips(s.IndentLeft)))
+	}
+	if value, ok := alignments[s.Align]; ok {
+		props.Append(b.el("jc", "val", value))
+	}
+	return props
 }
 
 // AddText appends a paragraph with one run.
@@ -152,37 +169,47 @@ type paragraph struct {
 // run creates a w:r with the formatting, still without content.
 func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 	run := p.el("r")
-	props := p.el("rPr")
+	appendIfFilled(run, p.textProps(s))
+	return run
+}
+
+// textProps builds the w:rPr of a style, in the order of the schema.
+func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
+	props := b.el("rPr")
+	if s.Style != "" {
+		if id, ok := b.styleRef(s.Style, true); ok {
+			props.Append(b.el("rStyle", "val", id))
+		}
+	}
 	if s.Font != "" {
-		props.Append(p.el("rFonts", "ascii", s.Font, "hAnsi", s.Font, "cs", s.Font))
+		props.Append(b.el("rFonts", "ascii", s.Font, "hAnsi", s.Font, "cs", s.Font))
 	}
 	// The "Cs" twins apply the same to complex scripts, such as Arabic.
 	if s.Bold {
-		props.Append(p.el("b"))
-		props.Append(p.el("bCs"))
+		props.Append(b.el("b"))
+		props.Append(b.el("bCs"))
 	}
 	if s.Italic {
-		props.Append(p.el("i"))
-		props.Append(p.el("iCs"))
+		props.Append(b.el("i"))
+		props.Append(b.el("iCs"))
 	}
 	if s.Strike {
-		props.Append(p.el("strike"))
+		props.Append(b.el("strike"))
 	}
 	if s.Color != "" {
-		if color, ok := p.color(s.Color); ok {
-			props.Append(p.el("color", "val", color))
+		if color, ok := b.color(s.Color); ok {
+			props.Append(b.el("color", "val", color))
 		}
 	}
 	if s.Size > 0 {
 		half := strconv.Itoa(int(math.Round(s.Size * 2))) // sizes are in half points
-		props.Append(p.el("sz", "val", half))
-		props.Append(p.el("szCs", "val", half))
+		props.Append(b.el("sz", "val", half))
+		props.Append(b.el("szCs", "val", half))
 	}
 	if s.Underline {
-		props.Append(p.el("u", "val", "single"))
+		props.Append(b.el("u", "val", "single"))
 	}
-	appendIfFilled(run, props)
-	return run
+	return props
 }
 
 // AddText appends a run of text to the paragraph.

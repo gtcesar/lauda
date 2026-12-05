@@ -4,7 +4,7 @@
 //
 // Documents can be opened, saved without losing content, read as text and
 // filled from template marks written as ${name}. In .docx, paragraphs, tables,
-// images, headers and footers can also be created.
+// images, styles, lists, headers and footers can also be created.
 package lauda
 
 import (

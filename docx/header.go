@@ -148,7 +148,8 @@ func (d *Document) newPart(name, contentType, content string) (string, error) {
 	}
 	folder := path.Dir(d.mainPart)
 	part := ""
-	if contentType == settingsType && !used[strings.ToLower(path.Join(folder, name+".xml"))] {
+	once := contentType == settingsType || contentType == stylesType || contentType == numberingType
+	if once && !used[strings.ToLower(path.Join(folder, name+".xml"))] {
 		part = path.Join(folder, name+".xml")
 	}
 	for n := 1; part == "" || used[strings.ToLower(part)]; n++ {
@@ -171,24 +172,9 @@ func relative(source, part string) string {
 // useEvenAndOddHeaders turns on, for the whole document, the difference between
 // odd and even pages.
 func (d *Document) useEvenAndOddHeaders() error {
-	rels, err := d.Relationships(d.mainPart)
+	part, err := d.linkedPart("settings", settingsType, true)
 	if err != nil {
 		return err
-	}
-	part := ""
-	for _, r := range rels {
-		if strings.HasSuffix(r.Type, "/settings") {
-			part = resolve(d.mainPart, r)
-		}
-	}
-	if part == "" {
-		part, err = d.newPart("settings", settingsType, header+`<w:settings xmlns:w="`+transitional+`"></w:settings>`)
-		if err != nil {
-			return err
-		}
-		if _, err := d.Package.AddRelationship(d.mainPart, relationships+"/settings", relative(d.mainPart, part)); err != nil {
-			return err
-		}
 	}
 	b, root, err := d.builder(part)
 	if err != nil {

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 (unreleased)
+
+- Named paragraph and character styles: `DefineStyle`, `Styles`, `ParagraphStyle.Style` and
+  `TextStyle.Style`; `ErrUnknownStyle`.
+- `AddHeading`, `SetDefaultText`, bulleted and numbered lists (`AddList`).
+- Changed: `ParagraphStyle` writes only the spacing that was given.
+
 ## 0.5.0 (unreleased)
 
 - Page size, orientation, margins and first page number (`Section.SetPage`).

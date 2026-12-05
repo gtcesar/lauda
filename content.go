@@ -64,6 +64,7 @@ const (
 
 // TextStyle formats a run of text.
 type TextStyle struct {
+	Style     string // name of a character style of the document
 	Font      string
 	Size      float64 // in points
 	Color     string  // RRGGBB, with or without "#"
@@ -75,6 +76,7 @@ type TextStyle struct {
 
 // ParagraphStyle formats a whole paragraph.
 type ParagraphStyle struct {
+	Style           string // name of a paragraph style of the document
 	Align           Align
 	SpaceBefore     Length
 	SpaceAfter      Length
@@ -126,6 +128,11 @@ type Container interface {
 	AddText(text string, style ...TextStyle) Paragraph
 	// AddImage appends a paragraph with a PNG, JPEG or GIF image.
 	AddImage(data []byte, style ...ImageStyle) Paragraph
+	// AddHeading appends a title of level 1 to 9, using the heading style of
+	// the document or creating it.
+	AddHeading(level int, text string) Paragraph
+	// AddList starts a bulleted or numbered list at this place.
+	AddList(style ...ListStyle) List
 	// AddTable appends a table.
 	AddTable(style ...TableStyle) Table
 }

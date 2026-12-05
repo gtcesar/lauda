@@ -1,5 +1,5 @@
-// Builds a .docx from scratch with a header and footer, formatted text, tables,
-// images and a second section in landscape.
+// Builds a .docx from scratch with a header and footer, named styles, formatted
+// text, tables, lists, images and a second section in landscape.
 //
 // Usage: go run ./examples/report examples/output-report.docx
 package main
@@ -26,6 +26,18 @@ func main() {
 	}
 	body, err := doc.Body()
 	if err != nil {
+		log.Fatal(err)
+	}
+
+	// The font of the document and a style of our own.
+	if err := doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 10}); err != nil {
+		log.Fatal(err)
+	}
+	if err := doc.DefineStyle(lauda.NamedStyle{
+		Name:      "Nota",
+		Paragraph: lauda.ParagraphStyle{IndentLeft: lauda.Cm(0.5), SpaceBefore: lauda.Pt(6)},
+		Text:      lauda.TextStyle{Italic: true, Size: 9, Color: "757575"},
+	}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -90,6 +102,17 @@ func main() {
 	}); err != nil {
 		log.Fatal(err)
 	}
+
+	body.AddHeading(2, "Recomendações")
+	steps := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
+	steps.AddItem().AddText("Substituir o olhal giratório.")
+	steps.AddItem(1).AddText("Usar peça do mesmo fabricante.")
+	steps.AddItem(1).AddText("Registrar o número de série.")
+	steps.AddItem().AddText("Agendar nova inspeção.")
+	items := body.AddList()
+	items.AddItem().AddText("Manter a área isolada.")
+	items.AddItem().AddText("Avisar o responsável.")
+	body.AddParagraph(lauda.ParagraphStyle{Style: "Nota"}).AddText("Prazos contados a partir da emissão.")
 
 	// A gallery: a table without borders, one picture per cell. The pictures
 	// are drawn here so the example needs no files.

@@ -67,7 +67,7 @@ func TestParagraphAndRunFormattingInSchemaOrder(t *testing.T) {
 		Font: "Arial", Size: 10.5, Color: "#ff0000", Bold: true, Italic: true, Underline: true, Strike: true,
 	}).AddText(" c")
 
-	want := `<w:p><w:pPr><w:keepNext/><w:pageBreakBefore/><w:spacing w:before="0" w:after="120"/><w:ind w:left="567"/><w:jc w:val="both"/></w:pPr>` +
+	want := `<w:p><w:pPr><w:keepNext/><w:pageBreakBefore/><w:spacing w:after="120"/><w:ind w:left="567"/><w:jc w:val="both"/></w:pPr>` +
 		`<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:b/><w:bCs/><w:i/><w:iCs/><w:strike/><w:color w:val="FF0000"/><w:sz w:val="21"/><w:szCs w:val="21"/><w:u w:val="single"/></w:rPr>` +
 		`<w:t>a</w:t><w:br/><w:t>b</w:t></w:r><w:r><w:t xml:space="preserve"> c</w:t></w:r></w:p>`
 	if got := bodyXML(t, doc); got != want {

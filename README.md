@@ -164,6 +164,32 @@ doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
   the footer, so repeat the page number there if you want it.
 - `doc.Sections()` lists all the sections of an existing document.
 
+## 🎨 Styles and lists (`.docx`)
+
+```go
+doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 11})
+doc.DefineStyle(lauda.NamedStyle{
+	Name:      "Note",
+	Paragraph: lauda.ParagraphStyle{IndentLeft: lauda.Cm(0.5)},
+	Text:      lauda.TextStyle{Italic: true, Color: "757575"},
+})
+
+body.AddHeading(1, "Findings")
+body.AddParagraph(lauda.ParagraphStyle{Style: "Note"}).AddText("Dates count from issue.")
+
+steps := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
+steps.AddItem().AddText("Replace the swivel eye.")
+steps.AddItem(1).AddText("Use the same manufacturer.")
+```
+
+- A style of the document is found by its name or id. `doc.Styles()` lists them; using one
+  that does not exist is an error when saving.
+- `DefineStyle` with the name of an existing style replaces its whole definition.
+- `AddHeading` uses the heading style of the document, or creates it.
+- `SetDefaultText` is the base of the document: styles that set a font or size still win.
+- Each `AddList` counts on its own; levels go from 0 to 8.
+- Formatting given directly (`Bold: true`) can turn something on, not off a style.
+
 ## 📦 Packages
 
 | Package | What it does |
@@ -181,7 +207,7 @@ doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 | 0.3 | paragraphs, formatting and tables (`.docx`) | ✅ |
 | 0.4 | images (`.docx`) | ✅ |
 | 0.5 | pages, headers, footers, page numbers (`.docx`) | ✅ |
-| 0.6 | named styles and lists | |
+| 0.6 | named styles and lists (`.docx`) | ✅ |
 | 0.7 | `.odt` parity for document creation | |
 | 0.8 | links, bookmarks, notes, table of contents | |
 | 0.9 | comments, tracked changes, content controls | |
