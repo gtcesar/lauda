@@ -6,6 +6,7 @@ package odt
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -54,27 +55,49 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		return document.CheckTable(node, "table-row", "table-cell", "covered-table-cell")
 	})
 	t := &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
-	// Without a width of its own the table is as wide as its columns, which are
-	// only known when saving.
-	if s.Width <= 0 && (s.Align == lauda.AlignCenter || s.Align == lauda.AlignRight) {
-		c.doc.core.BeforeSave(func() { t.align(s.Align) })
+	// Without a width of its own the table is as wide as its columns, as in a
+	// .docx. They are only known when saving.
+	if s.Width <= 0 {
+		c.doc.core.BeforeSave(func() { t.fit(s.Align) })
 	}
 	return t
 }
 
-func (t *table) align(align lauda.Align) {
+// fit writes the width and the place of a table. With a column of no width the
+// sum says nothing, and the table keeps filling the page.
+func (t *table) fit(align lauda.Align) {
 	if t.node.Parent() == nil {
 		return
 	}
-	value := "center"
-	if align == lauda.AlignRight {
+	value := "left"
+	switch align {
+	case lauda.AlignCenter:
+		value = "center"
+	case lauda.AlignRight:
 		value = "right"
 	}
-	props := t.el("style:table-properties", "table:border-model", "collapsing", "table:align", value)
-	if !t.unsized && t.width > 0 {
+	sized := !t.unsized && t.width > 0
+	if !sized && value == "left" {
+		return
+	}
+	// The rest of the style stays: the start of a section is kept there.
+	props := t.el("style:table-properties")
+	var attrs []string
+	if current := t.styleOf(t.node); current != nil {
+		if old := childElement(current, "style:table-properties"); old != nil {
+			props = old.Clone()
+		}
+		for _, a := range current.Attrs() {
+			if name := a.Name.String(); name != "style:name" && name != "style:family" {
+				attrs = append(attrs, name, strings.Clone(a.Value))
+			}
+		}
+	}
+	props.SetAttr("table:align", value)
+	if sized {
 		props.SetAttr("style:width", centimetres(t.width))
 	}
-	t.node.SetAttr("table:style-name", t.auto("table", "", []*xmltree.Node{props}))
+	t.node.SetAttr("table:style-name", t.auto("table", "", []*xmltree.Node{props}, attrs...))
 	t.doc.core.Changed(t.part)
 }
 

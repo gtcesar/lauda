@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A new `.odt` table with no `TableStyle.Width` is as wide as its columns, as in a `.docx`.
+  Until now it filled the page. With a column of no width it still does.
+- In `.odt`, a centred or right aligned table that starts a section no longer loses the
+  section.
+
 ## 0.20.0 — 2026-12-05
 
 ### Added

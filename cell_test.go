@@ -100,3 +100,50 @@ func TestCellFormatsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A table with no width of its own is as wide as its columns in both formats.
+func TestTableAsWideAsItsColumns(t *testing.T) {
+	for name, doc := range blankEditors(t) {
+		t.Run(name, func(t *testing.T) {
+			row := template(t, doc).AddTable().AddRow()
+			row.AddCell(lauda.Cm(3))
+			row.AddCell(lauda.Cm(4))
+			saveAndOpen(t, doc)
+			xml := mainXML(t, reopen(t, doc))
+			if doc.Format() == lauda.DOCX {
+				has(t, xml, `<w:gridCol w:w="1701"/><w:gridCol w:w="2268"/>`)
+				return
+			}
+			has(t, xml, `style:width="7cm"`, `table:align="left"`)
+		})
+	}
+	// A column of no width leaves the table to fill the page.
+	doc := blankEditors(t)["odt"]
+	row := template(t, doc).AddTable().AddRow()
+	row.AddCell(lauda.Cm(3))
+	row.AddCell(0)
+	if xml := mainXML(t, reopen(t, doc)); strings.Contains(xml, "style:width") || strings.Contains(xml, "table:align") {
+		t.Errorf("width of a table with an unsized column: %s", xml)
+	}
+}
+
+// Fitting the width keeps the section that starts at the table.
+func TestSectionStartingAtTable(t *testing.T) {
+	for _, align := range []lauda.Align{lauda.AlignDefault, lauda.AlignCenter} {
+		for name, doc := range blankEditors(t) {
+			template(t, doc).AddText("one")
+			if _, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape, FirstNumber: 5}); err != nil {
+				t.Fatal(err)
+			}
+			template(t, doc).AddTable(lauda.TableStyle{Align: align}).AddRow().AddCell(lauda.Cm(3))
+			saveAndOpen(t, doc)
+			again := reopen(t, doc)
+			if all, err := again.Sections(); err != nil || len(all) != 2 {
+				t.Errorf("%s: sections = %d (%v)", name, len(all), err)
+			}
+			if name == "odt" {
+				has(t, mainXML(t, again), `style:page-number="5"`, `style:width="3cm"`)
+			}
+		}
+	}
+}
