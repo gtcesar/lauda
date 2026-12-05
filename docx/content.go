@@ -107,7 +107,7 @@ func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Writing(c.parent)
 	// A paragraph found by Blocks may have been written in since.
 	if c.placeholder != nil {
-		if len(c.placeholder.Children()) == 0 {
+		if onlyProperties(c.placeholder) {
 			c.placeholder.Remove()
 		}
 		c.placeholder = nil
@@ -135,6 +135,11 @@ func (c *container) add(block *xmltree.Node) {
 
 // AddParagraph appends an empty paragraph.
 func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph {
+	// The empty paragraph of a cell takes the first text, with its formatting.
+	if c.placeholder != nil && onlyProperties(c.placeholder) {
+		c.doc.core.Writing(c.parent)
+		return c.claim(first(style))
+	}
 	p := c.el("p")
 	appendIfFilled(p, c.paragraphProps(first(style)))
 	c.add(p)
@@ -187,12 +192,18 @@ func (c *container) AddText(text string, style ...lauda.TextStyle) lauda.Paragra
 type paragraph struct {
 	*builder
 	node *xmltree.Node
+	base *xmltree.Node // formatting of the text of the empty cell it came from
 }
 
 // run creates a w:r with the formatting, still without content.
 func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 	run := p.el("r")
 	appendIfFilled(run, p.textProps(s))
+	if p.base != nil {
+		if err := (inliner{p.doc}).merge(p.base, run); err != nil {
+			p.doc.core.Fail(err)
+		}
+	}
 	return run
 }
 

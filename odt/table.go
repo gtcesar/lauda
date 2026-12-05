@@ -22,7 +22,7 @@ type table struct {
 	columns    int
 	headerRows *xmltree.Node // table:table-header-rows, while it can still grow
 	body       bool          // an ordinary row was already added
-	existing   bool          // found in the document: no new rows yet
+	existing   bool          // found in the document: rows follow the last one
 	pending    map[int]span  // by starting column
 	width      lauda.Length  // sum of the columns
 	unsized    bool          // a column has no width
@@ -87,13 +87,10 @@ type row struct {
 // AddRow appends a row.
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	t.doc.core.Writing(t.node)
-	if t.existing {
-		t.doc.core.Fail(fmt.Errorf("%w: new row in a table of the document", lauda.ErrUnsupported))
-		// A table that is nowhere takes the calls that follow.
-		lost := &table{builder: t.builder, node: t.el("table:table")}
-		return lost.AddRow(style...)
-	}
 	s := document.First(style)
+	if t.existing {
+		return t.newRow(s)
+	}
 	node := t.el("table:table-row")
 	props := t.el("style:table-row-properties")
 	if s.Height > 0 {

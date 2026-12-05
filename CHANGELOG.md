@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Row.Remove`, in `.docx` and `.odt`.
+- `AddRow` on a table obtained from `Blocks`: the new row copies the last one, with its
+  cells empty. Until now `Save` returned `ErrUnsupported`.
+
+### Changed
+
+- The first text added to an empty cell obtained from `Row.Cells` goes into its empty
+  paragraph, keeping the formatting of it. Until now a formatted empty paragraph stayed
+  above the new one.
+
 ## 0.16.0 — 2026-12-05
 
 ### Added

@@ -234,10 +234,19 @@ func formattingOf(paragraph *xmltree.Node) (names []string) {
 		}
 		return text == nil && textName(node) != "a"
 	})
-	if text == nil {
-		return nil
+	var from *xmltree.Node
+	if text != nil {
+		from = text.Parent()
+	} else {
+		// An empty paragraph may keep its spans.
+		paragraph.Walk(func(node *xmltree.Node) bool {
+			if textName(node) == "span" {
+				from = node
+			}
+			return node == paragraph || textName(node) == "span"
+		})
 	}
-	for node := text.Parent(); node != nil && node != paragraph; node = node.Parent() {
+	for node := from; node != nil && node != paragraph; node = node.Parent() {
 		if textName(node) == "span" {
 			names = append(names, attributeOf(node, "style-name"))
 		}

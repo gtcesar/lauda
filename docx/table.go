@@ -25,7 +25,7 @@ type table struct {
 	*builder
 	node, grid *xmltree.Node
 	pending    map[int]span // by starting column
-	existing   bool         // found in the document: no new rows yet
+	existing   bool         // found in the document: rows follow the last one
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
@@ -80,13 +80,10 @@ type row struct {
 // AddRow appends a row.
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	t.doc.core.Writing(t.node)
-	if t.existing {
-		t.doc.core.Fail(fmt.Errorf("%w: new row in a table of the document", lauda.ErrUnsupported))
-		// A table that is nowhere takes the calls that follow.
-		lost := &table{builder: t.builder, node: t.el("tbl"), grid: t.el("tblGrid"), pending: map[int]span{}}
-		return lost.AddRow(style...)
-	}
 	s := first(style)
+	if t.existing {
+		return t.newRow(s)
+	}
 	node, props := t.el("tr"), t.el("trPr")
 	if s.NoSplit {
 		props.Append(t.el("cantSplit"))

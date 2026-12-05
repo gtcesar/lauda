@@ -219,3 +219,34 @@ func ExampleBlock() {
 	// Supplier: Globex
 	// Approved.
 }
+
+func ExampleTable_rows() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	row := body.AddTable().AddRow()
+	row.AddCell(lauda.Cm(4)).AddText("Visual test")
+	row.AddCell(lauda.Cm(4)).AddText("approved")
+
+	table := body.Blocks()[0].(lauda.Table)
+	cells := table.AddRow().Cells()
+	cells[0].AddText("Load test")
+	cells[1].AddText("approved")
+	if err := table.Rows()[0].Remove(); err != nil {
+		log.Fatal(err)
+	}
+
+	for _, row := range table.Rows() {
+		for _, cell := range row.Cells() {
+			fmt.Println(cell.Blocks()[0].(lauda.Paragraph).Text())
+		}
+	}
+	// Output:
+	// Load test
+	// approved
+}

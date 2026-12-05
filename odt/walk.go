@@ -122,7 +122,7 @@ func (r *row) Cells() []lauda.Cell {
 				elements = append(elements, content)
 			}
 		}
-		if len(elements) == 1 && elements[0].Is("text:p") && len(elements[0].Children()) == 0 && len(elements[0].Attrs()) == 0 {
+		if len(elements) == 1 && emptyParagraph(elements[0]) {
 			cell.placeholder = elements[0]
 		}
 		cells = append(cells, cell)

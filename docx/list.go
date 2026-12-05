@@ -7,6 +7,7 @@ package docx
 import (
 	"fmt"
 	"github.com/gtcesar/lauda/internal/seal"
+	"slices"
 	"strconv"
 
 	"github.com/gtcesar/lauda"
@@ -51,10 +52,19 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 		}
 		l.number = number
 	}
-	props, numbering := c.el("pPr"), c.el("numPr")
+	numbering := c.el("numPr")
 	numbering.Append(c.el("ilvl", "val", strconv.Itoa(depth)), c.el("numId", "val", l.number))
-	props.Append(numbering)
-	item.node.Prepend(props)
+	// The empty paragraph of a cell may already have properties.
+	props := childNamed(item.node, "pPr")
+	if props == nil {
+		props = c.el("pPr")
+		item.node.Prepend(props)
+	}
+	if old := childNamed(props, "numPr"); old != nil {
+		old.ReplaceWith(numbering)
+	} else {
+		document.InsertAfterAny(props, numbering, paragraphOrder[:slices.Index(paragraphOrder, "numPr")])
+	}
 	return item
 }
 

@@ -221,8 +221,10 @@ type Paragraph interface {
 // Table is built row by row.
 type Table interface {
 	Block
-	// AddRow works on a table being built. A table obtained from Blocks does
-	// not take new rows yet: Save returns ErrUnsupported.
+	// AddRow appends a row. In a table being built the row comes empty, to
+	// take cells with AddCell. In a table obtained from Blocks the row comes
+	// with the cells of the last one, empty and formatted like them: fill them
+	// through Cells.
 	AddRow(style ...RowStyle) Row
 	// Rows lists the rows of the table, header rows included.
 	Rows() []Row
@@ -232,12 +234,17 @@ type Table interface {
 // automatically; add only the cells that are really there.
 type Row interface {
 	Sealed(seal.Token) // only lauda implements this interface
-	// AddCell works on a row being built. A row obtained from Rows does not
-	// take new cells yet: Save returns ErrUnsupported.
+	// AddCell works on a row being built. A row of a table obtained from
+	// Blocks does not take new cells: Save returns ErrUnsupported.
 	AddCell(width Length, style ...CellStyle) Cell
 	// Cells lists the cells of the row. A place covered by a cell merged from
-	// the left or from above is not listed.
+	// the left or from above is not listed. The first text added to an empty
+	// cell goes into its empty paragraph, keeping the formatting of it.
 	Cells() []Cell
+	// Remove takes the row out of the table, and the table with its last row.
+	// A merged cell that starts in the row moves down with its content. It
+	// returns ErrUnsupported, changing nothing, for what Block.Remove refuses.
+	Remove() error
 }
 
 // Cell holds blocks, like the body.

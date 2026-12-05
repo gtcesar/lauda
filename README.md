@@ -317,8 +317,35 @@ for _, block := range body.Blocks() {
   to it makes `Save` return the same.
 - Word takes two tables with nothing between them for one, so in `.docx` an empty paragraph
   is put or kept there.
-- **Not yet**: removing a row, and new rows or cells in a table of the document. Adding one
-  is reported by `Save` with `ErrUnsupported`.
+
+### Rows of a table
+
+```go
+for _, block := range body.Blocks() {
+	table, ok := block.(lauda.Table)
+	if !ok {
+		continue
+	}
+	cells := table.AddRow().Cells() // a row like the last one, with empty cells
+	cells[0].AddText("Total")
+	cells[1].AddText("42")
+	err = table.Rows()[1].Remove()
+}
+```
+
+- In a table that is already in the document, the new row copies the last one: widths,
+  borders, shading, merged columns, alignment and the formatting of the text. Fill it
+  through `Cells()`; `AddCell` there makes `Save` return `ErrUnsupported`.
+- The first text added to an empty cell goes into its empty paragraph and keeps its
+  formatting. What you set in a `TextStyle` or `ParagraphStyle` wins; a named paragraph
+  style replaces the formatting of the text.
+- The new row is not part of a vertical merge, nor a header row, unless you ask for the
+  header.
+- Removing the first row of a merged cell moves the cell and its content down. Removing the
+  last row removes the table.
+- `Row.Remove` refuses what `Remove` refuses.
+- To repeat a row of a template with marks, use [`RepeatRow`](#-repeat-rows-and-blocks).
+- **Not yet**: inserting a row between others, and inserting or removing columns.
 
 ## 🖼️ Images
 
@@ -522,8 +549,8 @@ enough for systems that produce reports, proposals, contracts and forms.
   and blocks;
 - create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
   links, bookmarks, notes and tables of contents;
-- walk through paragraphs and tables, remove, insert and change them, and read and set the
-  document properties;
+- walk through paragraphs and tables, remove, insert and change them, remove and append
+  table rows, and read and set the document properties;
 - add and read comments, accept or reject tracked changes;
 - fill content controls (`.docx`).
 
@@ -538,8 +565,9 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Microsoft Word**: finish the check and fix what it shows
 - [ ] **Templates**: a merged cell that grows with a repeated list (repeating rows and
   blocks, merged rows included, and formatted text in the middle of a line are done)
-- [ ] **Editing**: remove rows and add them to a table of an existing document (walking
-  through it, changing its paragraphs and tables and its properties are done)
+- [ ] **Editing**: insert a row between others, insert and remove columns, read and change
+  the formatting of each stretch of text (walking through a document, changing its
+  paragraphs, tables and rows, and its properties are done)
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,
   table styles, custom numbering, columns, watermarks
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations

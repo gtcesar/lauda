@@ -385,7 +385,7 @@ func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Writing(c.parent)
 	// A paragraph found by Blocks may have been written in since.
 	if c.placeholder != nil {
-		if len(c.placeholder.Children()) == 0 {
+		if emptyParagraph(c.placeholder) {
 			c.placeholder.Remove()
 		}
 		c.placeholder = nil
@@ -417,6 +417,11 @@ func (c *container) add(block *xmltree.Node) {
 
 // AddParagraph appends an empty paragraph.
 func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph {
+	// The empty paragraph of a cell takes the first text, with its formatting.
+	if c.placeholder != nil && emptyParagraph(c.placeholder) {
+		c.doc.core.Writing(c.parent)
+		return c.claim(document.First(style))
+	}
 	p := c.paragraphElement(document.First(style), 0)
 	c.add(p)
 	return &paragraph{builder: c.builder, node: p}
@@ -434,18 +439,23 @@ func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 
 type paragraph struct {
 	*builder
-	node *xmltree.Node
+	node  *xmltree.Node
+	spans []string // formatting of the text of the empty cell it came from
 }
 
 // target is where a run goes: the paragraph itself, or a span with its style.
 func (p *paragraph) target(s lauda.TextStyle) *xmltree.Node {
-	name := p.textStyleName(s)
-	if name == "" {
-		return p.node
+	target := p.node
+	names := p.spans
+	if name := p.textStyleName(s); name != "" {
+		names = append(slices.Clone(names), name)
 	}
-	span := p.el("text:span", "text:style-name", name)
-	p.node.Append(span)
-	return span
+	for _, name := range names {
+		span := p.el("text:span", "text:style-name", name)
+		target.Append(span)
+		target = span
+	}
+	return target
 }
 
 // AddText appends a run of text to the paragraph.

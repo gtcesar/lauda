@@ -170,7 +170,8 @@ func (r *row) Cells() []lauda.Cell {
 						elements = append(elements, content)
 					}
 				}
-				if len(elements) == 1 && word(elements[0]) == "p" && len(elements[0].Children()) == 0 {
+				if len(elements) == 1 && word(elements[0]) == "p" && onlyProperties(elements[0]) &&
+					childNamed(childNamed(elements[0], "pPr"), "sectPr") == nil {
 					cell.placeholder = elements[0]
 				}
 				cells = append(cells, cell)

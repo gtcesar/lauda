@@ -146,7 +146,7 @@ func TestBlocksCanBeAddedTo(t *testing.T) {
 	}
 }
 
-// New rows and cells in a table of the document are not supported yet.
+// A row of a table of the document comes with its cells and takes no others.
 func TestBlocksRefuseNewRows(t *testing.T) {
 	for _, add := range []func(lauda.Table){
 		func(table lauda.Table) { table.AddRow().AddCell(lauda.Cm(3)).AddText("no") },
