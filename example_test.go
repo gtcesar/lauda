@@ -130,3 +130,29 @@ func ExampleEditor_repeat() {
 	fmt.Printf("%q\n", text)
 	// Output: "Hoist\nApproved\nSwivel eye\nApproved"
 }
+
+func ExampleEditor_inline() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body.AddText("Result: ${verdict}, as the standard says.")
+
+	_, err = doc.SetInline("verdict", func(p lauda.Paragraph) {
+		p.AddText("Rejected", lauda.TextStyle{Bold: true, Color: "C00000"})
+		p.AddText(" (see ").AddLink("https://example.com", "the manual").AddText(")")
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	text, err := doc.Text()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Println(text)
+	// Output: Result: Rejected (see the manual), as the standard says.
+}

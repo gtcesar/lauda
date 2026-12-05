@@ -40,6 +40,10 @@ func (r repeater) SetBlockIn(scope *document.Scope, name string, build func(laud
 	return r.doc.setBlock(scope, name, build)
 }
 
+func (r repeater) SetInlineIn(scope *document.Scope, name string, build func(lauda.Paragraph)) (int, error) {
+	return r.doc.core.SetInline(inliner{r.doc}, scope, name, build)
+}
+
 func (repeater) IsRow(node *xmltree.Node) bool { return word(node) == "tr" }
 
 // merged returns the grid columns of a row where a vertical merge starts and

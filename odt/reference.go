@@ -42,6 +42,12 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 	if anchor != "" {
 		address = "#" + anchor
 	}
+	for node := p.node; node != nil; node = node.Parent() {
+		if textName(node) == "a" {
+			p.refused = "a link"
+			return p
+		}
+	}
 	link := p.el("text:a", "xlink:type", "simple", "xlink:href", address)
 	s := document.First(style)
 	if s.Style == "" {

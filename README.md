@@ -25,6 +25,7 @@ Fill templates, write reports, review documents — one API, two formats.
 ## 📚 Contents
 
 [Why](#-why) · [Install](#-install) · [Fill a template](#-fill-a-template) ·
+[Formatted text in a line](#%EF%B8%8F-formatted-text-in-a-line) ·
 [Repeat rows and blocks](#-repeat-rows-and-blocks) ·
 [Write a document](#-write-a-document) · [Images](#%EF%B8%8F-images) ·
 [Pages](#-pages-headers-and-footers) · [Styles and lists](#-styles-and-lists) ·
@@ -92,6 +93,7 @@ func main() {
 | `Variables()` | names of the marks found |
 | `SetValue(name, value)` | fills every `${name}` |
 | `SetValues(map)` | fills several marks in one pass |
+| `SetInline(name, build)` | puts formatted text, links and more where the mark is |
 | `SetImage(name, data)` | puts a picture where the mark is |
 | `SetBlock(name, build)` | replaces a mark that is alone in its paragraph with any content |
 
@@ -109,6 +111,32 @@ Try it with the templates in the repository:
 go run ./examples/fill testdata/template.docx
 go run ./examples/fill testdata/template.docx examples/output.docx customer="Acme Ltd."
 ```
+
+## ✍️ Formatted text in a line
+
+`SetValue` keeps the formatting of the mark. To choose it, or to put more than plain text in
+the middle of a sentence, such as `Result: ${verdict}, as the standard says.`, use
+`SetInline`:
+
+```go
+_, err = doc.SetInline("verdict", func(p lauda.Paragraph) {
+	p.AddText("Rejected", lauda.TextStyle{Bold: true, Color: "C00000"})
+	p.AddText(" (see ")
+	p.AddLink("#appendix", "the appendix")
+	p.AddText(")")
+})
+```
+
+- The text before and after the mark stays, in the same paragraph.
+- What is added starts with the formatting of the mark; the `TextStyle` you give adds to it
+  or replaces it. It cannot turn off, say, a bold that the mark already has.
+- The `Paragraph` is the same used to write documents: text, links, pictures, page numbers,
+  bookmarks, footnotes, endnotes and comments. A comment covers what was added before it.
+- `build` runs once for each place, in reading order, and its `Paragraph` is valid only
+  while it runs. If it adds nothing, or is `nil`, the mark is just removed.
+- A link cannot go where the mark is already inside a link or, in `.docx`, inside a control
+  of plain text: `ErrUnsupported`, and the content stays as it was.
+- For paragraphs and tables, use `SetBlock`.
 
 ## 🔁 Repeat rows and blocks
 
@@ -140,8 +168,8 @@ doc.RepeatBlock("annex", 1, nil)          // keeps it and removes only the two m
 
 - `RepeatRow` repeats every row that holds the mark; with nested tables, the innermost one.
   Zero removes the row, and the table if no row is left.
-- A `Fragment` is one copy. It has `SetValue`, `SetValues`, `SetImage`, `SetBlock`,
-  `RepeatRow` and `RepeatBlock`, so repetitions can be nested.
+- A `Fragment` is one copy. It has `SetValue`, `SetValues`, `SetInline`, `SetImage`,
+  `SetBlock`, `RepeatRow` and `RepeatBlock`, so repetitions can be nested.
 - If `fill` returns an error, the content stays as it was. A picture it had already added
   may remain unused inside the file.
 - A mark that `fill` leaves empty stays in every copy. Fill the values of the whole document
@@ -394,7 +422,8 @@ enough for systems that produce reports, proposals, contracts and forms.
 **Works today**, in `.docx` and `.odt`:
 
 - open and save without losing content, read the text;
-- fill templates with text, pictures and whole blocks, repeating rows and blocks;
+- fill templates with plain or formatted text, pictures and whole blocks, repeating rows
+  and blocks;
 - create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
   links, bookmarks, notes and tables of contents;
 - add and read comments, accept or reject tracked changes;
@@ -409,8 +438,8 @@ there, and in the desktop Word, is still to be done.
 What is planned before 1.0, roughly in this order. The list may change.
 
 - [ ] **Microsoft Word**: finish the check and fix what it shows
-- [ ] **Templates**: formatted text in the middle of a line, repeating rows joined by a
-  vertical merge (repeating rows and blocks is done)
+- [ ] **Templates**: repeating rows joined by a vertical merge (repeating rows and blocks,
+  and formatted text in the middle of a line, are done)
 - [ ] **Editing**: walk through the paragraphs and tables of an existing document, change,
   insert and delete them; document properties
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,

@@ -75,9 +75,11 @@ func (b *Base) scoped(scope *Scope) (story, error) {
 
 // Repeater is what each format knows about repeating.
 type Repeater interface {
-	// SetImageIn and SetBlockIn are SetImage and SetBlock within a scope.
+	// SetImageIn, SetBlockIn and SetInlineIn are SetImage, SetBlock and
+	// SetInline within a scope.
 	SetImageIn(scope *Scope, name string, data []byte, style []lauda.ImageStyle) (int, error)
 	SetBlockIn(scope *Scope, name string, build func(lauda.Container)) (int, error)
+	SetInlineIn(scope *Scope, name string, build func(lauda.Paragraph)) (int, error)
 	// IsRow reports whether a node is a table row.
 	IsRow(node *xmltree.Node) bool
 	// CheckRow refuses a row that cannot be repeated alone.
@@ -313,6 +315,13 @@ func (f *fragment) SetBlock(name string, build func(lauda.Container)) (int, erro
 		return 0, err
 	}
 	return f.format.SetBlockIn(f.scope, name, build)
+}
+
+func (f *fragment) SetInline(name string, build func(lauda.Paragraph)) (int, error) {
+	if err := f.open(); err != nil {
+		return 0, err
+	}
+	return f.format.SetInlineIn(f.scope, name, build)
 }
 
 func (f *fragment) RepeatRow(name string, times int, fill func(int, lauda.Fragment) error) (int, error) {

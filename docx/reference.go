@@ -43,6 +43,10 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 		p.doc.core.Fail(err)
 		return p.AddText(text, style...)
 	}
+	if !p.takesLinks() {
+		p.refused = "a link"
+		return p
+	}
 	s := first(style)
 	if s.Style == "" {
 		id, err := p.doc.ensureStyle(lauda.NamedStyle{

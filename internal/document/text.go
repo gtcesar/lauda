@@ -286,25 +286,46 @@ func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, n
 func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, before, after string, duplicate, found bool) {
 	pieces := b.dialect.Pieces(paragraph)
 	for _, m := range slices.Backward(marks(pieces)) {
+		if m.name == name {
+			node, before, after = b.split(pieces, m)
+			return node, before, after, m.duplicate, true
+		}
+	}
+	return nil, "", "", false, false
+}
+
+// cutAt is cut for the ${name} of a given position, counting from zero.
+func (b *Base) cutAt(paragraph *xmltree.Node, name string, index int) (node *xmltree.Node, before, after string, found bool) {
+	pieces := b.dialect.Pieces(paragraph)
+	for _, m := range marks(pieces) {
 		if m.name != name {
 			continue
 		}
-		start := 0
-		for _, piece := range pieces {
-			end := start + len(piece.Text)
-			from, to := max(m.begin, start), min(m.end, end)
-			if from < to {
-				if node == nil {
-					node, before, after = piece.Node, piece.Text[:from-start], piece.Text[to-start:]
-				} else {
-					b.dialect.Write(piece.Node, piece.Text[to-start:])
-				}
-			}
-			start = end
+		if index == 0 {
+			node, before, after = b.split(pieces, m)
+			return node, before, after, true
 		}
-		return node, before, after, m.duplicate, true
+		index--
 	}
-	return nil, "", "", false, false
+	return nil, "", "", false
+}
+
+// split takes a mark apart from the stretches that follow the one it starts in.
+func (b *Base) split(pieces []Piece, m mark) (node *xmltree.Node, before, after string) {
+	start := 0
+	for _, piece := range pieces {
+		end := start + len(piece.Text)
+		from, to := max(m.begin, start), min(m.end, end)
+		if from < to {
+			if node == nil {
+				node, before, after = piece.Node, piece.Text[:from-start], piece.Text[to-start:]
+			} else {
+				b.dialect.Write(piece.Node, piece.Text[to-start:])
+			}
+		}
+		start = end
+	}
+	return node, before, after
 }
 
 // Mark describes a paragraph whose whole text is one mark.

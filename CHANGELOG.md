@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `SetInline` replaces a mark in the middle of a line with formatted text, links, pictures,
+  page numbers, bookmarks, notes and comments. What is added starts with the formatting of
+  the mark. Also in `Fragment`. `.docx` and `.odt`.
+
 ## 0.12.0 — 2026-12-05
 
 ### Added

@@ -24,6 +24,8 @@ type builder struct {
 	doc    *Document
 	part   string
 	prefix string // "w:" in practically every document
+	// What was asked for and cannot go where it was asked, set by AddLink.
+	refused string
 }
 
 func (d *Document) builder(part string) (*builder, *xmltree.Node, error) {

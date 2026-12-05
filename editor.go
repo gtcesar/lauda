@@ -12,6 +12,14 @@ type Editor interface {
 	// build adds. A paragraph that also holds a picture, a note, a comment or
 	// another thing that would be lost gives ErrUnsupported, and nothing changes.
 	SetBlock(name string, build func(Container)) (int, error)
+	// SetInline replaces every mark ${name} with what build adds to the line,
+	// keeping the text around it. What is added starts with the formatting of the
+	// mark, and the style given to each call adds to it or replaces it. build runs
+	// once for each place, in reading order, and the paragraph it receives is
+	// valid only while it runs; if it adds nothing, or is nil, the mark is only
+	// removed. A place that cannot hold what was added, such as a link where the
+	// mark is already inside one, gives ErrUnsupported, and nothing changes.
+	SetInline(name string, build func(Paragraph)) (int, error)
 	// SetImage replaces every mark ${name} with an image.
 	SetImage(name string, data []byte, style ...ImageStyle) (int, error)
 	// RepeatRow repeats the table row that holds the mark ${mark}, once for
@@ -47,6 +55,7 @@ type Fragment interface {
 	SetValues(values map[string]string) (int, error)
 	SetImage(name string, data []byte, style ...ImageStyle) (int, error)
 	SetBlock(name string, build func(Container)) (int, error)
+	SetInline(name string, build func(Paragraph)) (int, error)
 	RepeatRow(mark string, times int, fill func(i int, item Fragment) error) (int, error)
 	RepeatBlock(name string, times int, fill func(i int, item Fragment) error) (int, error)
 }

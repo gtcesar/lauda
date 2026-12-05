@@ -45,6 +45,8 @@ type builder struct {
 	doc  *Document
 	part string
 	root *xmltree.Node
+	// What was asked for and cannot go where it was asked, set by AddLink.
+	refused string
 }
 
 func (d *Document) builder(part string) (*builder, error) {

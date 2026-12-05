@@ -40,6 +40,10 @@ func (r repeater) SetBlockIn(scope *document.Scope, name string, build func(laud
 	return r.doc.setBlock(scope, name, build)
 }
 
+func (r repeater) SetInlineIn(scope *document.Scope, name string, build func(lauda.Paragraph)) (int, error) {
+	return r.doc.core.SetInline(inliner{r.doc}, scope, name, build)
+}
+
 func (repeater) IsRow(node *xmltree.Node) bool { return node.Is("table:table-row") }
 
 // tableRows lists the rows of a table, not those of the tables inside it.
