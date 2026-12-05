@@ -122,7 +122,7 @@ func (p place) first() *xmltree.Node {
 
 // RepeatRow does the work of lauda.Editor.RepeatRow.
 func (b *Base) RepeatRow(format Repeater, scope *Scope, name string, times int, fill func(int, lauda.Fragment) error) (int, error) {
-	name = markName(name)
+	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
@@ -131,7 +131,7 @@ func (b *Base) RepeatRow(format Repeater, scope *Scope, name string, times int, 
 	seen := map[*xmltree.Node]bool{}
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			if !slices.ContainsFunc(marks(b.dialect.Pieces(p.node)), func(m mark) bool { return m.name == name }) {
+			if !slices.ContainsFunc(b.marks(b.dialect.Pieces(p.node)), func(m mark) bool { return m.name == name }) {
 				continue
 			}
 			row := p.node
@@ -168,12 +168,12 @@ func (b *Base) RepeatRow(format Repeater, scope *Scope, name string, times int, 
 
 // RepeatBlock does the work of lauda.Editor.RepeatBlock.
 func (b *Base) RepeatBlock(format Repeater, scope *Scope, name string, times int, fill func(int, lauda.Fragment) error) (int, error) {
-	name = markName(name)
+	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
 	}
-	opening, closing := "${"+name+"}", "${/"+name+"}"
+	opening, closing := b.delimiters.mark(name), b.delimiters.mark("/"+name)
 	unpaired := fmt.Errorf("%w: block %q without a matching %s and %s", lauda.ErrInvalidReference, name, opening, closing)
 	var places []place
 	for _, s := range stories {

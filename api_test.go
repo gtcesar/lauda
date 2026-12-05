@@ -21,7 +21,7 @@ func TestDocumentSurface(t *testing.T) {
 		document reflect.Type
 		extra    []string // what only this format has
 	}{
-		{reflect.TypeFor[*docx.Document](), []string{"ContentType", "Controls", "MainPart", "Relationships", "SetControl"}},
+		{reflect.TypeFor[*docx.Document](), []string{"ContentType", "Controls", "MainPart", "Relationships", "SetControl", "SetUpdateFields"}},
 		{reflect.TypeFor[*odt.Document](), []string{"Manifest", "MediaType"}},
 	} {
 		want := slices.Sorted(slices.Values(append(slices.Clone(editor), c.extra...)))

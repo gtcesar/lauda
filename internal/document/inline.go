@@ -85,7 +85,7 @@ type inlinePlace struct {
 
 // SetInline does the work of lauda.Editor.SetInline.
 func (b *Base) SetInline(format Inliner, scope *Scope, name string, build func(lauda.Paragraph)) (count int, err error) {
-	name = markName(name)
+	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
@@ -95,7 +95,7 @@ func (b *Base) SetInline(format Inliner, scope *Scope, name string, build func(l
 		for _, p := range s.paragraphs {
 			pieces := b.dialect.Pieces(p.node)
 			index := 0
-			for _, m := range marks(pieces) {
+			for _, m := range b.marks(pieces) {
 				if m.name != name {
 					continue
 				}

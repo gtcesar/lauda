@@ -88,6 +88,14 @@ func WithLimits(limits Limits) Option {
 	return func(c *config.Config) { c.Limits = limits }
 }
 
+// WithDelimiters changes how the marks of a template are written, which is
+// ${name} otherwise: WithDelimiters("{{", "}}") reads {{name}}, and the blocks of
+// RepeatBlock end with {{/name}}. Neither may be empty or hold a line break or a
+// tab: opening the document returns ErrInvalidReference.
+func WithDelimiters(opening, closing string) Option {
+	return func(c *config.Config) { c.Opening, c.Closing = opening, closing }
+}
+
 // Errors to be checked with errors.Is. The ones coming from the internal
 // packages are repeated here so that users of the library can reach them.
 var (

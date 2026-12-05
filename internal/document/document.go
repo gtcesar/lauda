@@ -25,6 +25,8 @@ type Base struct {
 	Package *pack.Package
 	format  lauda.Format
 	dialect Dialect
+	// How template marks are written.
+	delimiters delimiters
 
 	// Parts already parsed. A changed one is written back to the package only
 	// when its bytes are needed, so many edits cost a single serialisation.
@@ -39,7 +41,7 @@ type Base struct {
 
 // Configure starts from the defaults and applies each option in order.
 func Configure(options []lauda.Option) config.Config {
-	settings := config.Config{Limits: lauda.DefaultLimits()}
+	settings := config.Config{Limits: lauda.DefaultLimits(), Opening: "${", Closing: "}"}
 	for _, option := range options {
 		option(&settings)
 	}
@@ -165,7 +167,11 @@ func New(data []byte, format lauda.Format, settings config.Config) (*Base, error
 	if err != nil {
 		return nil, err
 	}
-	return &Base{Package: p, format: format}, nil
+	delimiters, err := newDelimiters(settings.Opening, settings.Closing)
+	if err != nil {
+		return nil, err
+	}
+	return &Base{Package: p, format: format, delimiters: delimiters}, nil
 }
 
 // Format tells which format the document is in.

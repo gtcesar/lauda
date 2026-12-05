@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/docx"
 )
 
 // everything writes a document with a little of each thing.
@@ -92,6 +93,11 @@ func everything(t *testing.T, doc lauda.Editor) {
 	if _, err := doc.SetBlock("place", func(c lauda.Container) { c.AddList().AddItem().AddText("set") }); err != nil {
 		t.Fatal(err)
 	}
+	if word, ok := doc.(*docx.Document); ok {
+		if err := word.SetUpdateFields(true); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if err := doc.SetProperties(lauda.Properties{Title: "t", Keywords: "a, b"}); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +109,7 @@ func TestAgainstSchemas(t *testing.T) {
 		parts        *regexp.Regexp
 	}{
 		"docx": {os.Getenv("LAUDA_DOCX_XSD"), "--schema",
-			regexp.MustCompile(`^word/(document|styles|numbering|footnotes|comments|header\d*|footer\d*)\.xml$`)},
+			regexp.MustCompile(`^word/(document|styles|settings|numbering|footnotes|comments|header\d*|footer\d*)\.xml$`)},
 		"odt": {os.Getenv("LAUDA_ODT_RNG"), "--relaxng", regexp.MustCompile(`^(content|styles|meta)\.xml$`)},
 	}
 	// Attributes that tell older programs what to skip are not in the schemas.

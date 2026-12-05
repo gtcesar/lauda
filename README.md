@@ -99,6 +99,8 @@ func main() {
 | `SetImage(name, data)` | puts a picture where the mark is |
 | `SetBlock(name, build)` | replaces a mark that is alone in its paragraph with any content |
 
+- Marks may be written another way: `docx.Open(path, lauda.WithDelimiters("{{", "}}"))`
+  reads `{{customer}}`, and blocks end with `{{/name}}`.
 - Marks that the editor split into pieces are still found.
 - `SetBlock` never throws content away: if the paragraph of the mark also holds a picture,
   a note, a comment, a bookmark or a typed page break, it returns `ErrUnsupported` and
@@ -527,6 +529,7 @@ p.AddEndnote().AddText("Shown at the end of the document.")
   headings it lists. Each entry is a link.
 - Page numbers of the entries: LibreOffice shows them in `.odt`. In `.docx` they stay
   empty until the editor updates the table (in Word, select it and press F9).
+  `SetUpdateFields(true)`, of `*docx.Document`, makes Word offer to do it on opening.
 - Bookmark names start with a letter and have letters, digits and `_`, up to 40. Two
   that differ only in upper and lower case count as the same.
 - Notes are accepted only in the body, not in headers, footers or other notes.

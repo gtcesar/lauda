@@ -25,8 +25,8 @@ var pageKinds = map[lauda.PageKind]string{
 	lauda.DefaultPages: "default", lauda.FirstPage: "first", lauda.EvenPages: "even",
 }
 
-// The settings the schema places before w:evenAndOddHeaders.
-var beforeEvenAndOdd = strings.Fields(`writeProtection view zoom removePersonalInformation
+// The order the schema asks for inside w:settings, up to what is written here.
+var settingsOrder = strings.Fields(`writeProtection view zoom removePersonalInformation
 	removeDateAndTime doNotDisplayPageBoundaries displayBackgroundShape printPostScriptOverText
 	printFractionalCharacterWidth printFormsData embedTrueTypeFonts embedSystemFonts saveSubsetFonts
 	saveFormsData mirrorMargins alignBordersAndEdges bordersDoNotSurroundHeader
@@ -35,7 +35,19 @@ var beforeEvenAndOdd = strings.Fields(`writeProtection view zoom removePersonalI
 	documentType mailMerge revisionView trackRevisions doNotTrackMoves doNotTrackFormatting
 	documentProtection autoFormatOverride styleLockTheme styleLockQFSet defaultTabStop autoHyphenation
 	consecutiveHyphenLimit hyphenationZone doNotHyphenateCaps showEnvelope summaryLength
-	clickAndTypeStyle defaultTableStyle`)
+	clickAndTypeStyle defaultTableStyle evenAndOddHeaders bookFoldRevPrinting bookFoldPrinting
+	bookFoldPrintingSheets drawingGridHorizontalSpacing drawingGridVerticalSpacing
+	displayHorizontalDrawingGridEvery displayVerticalDrawingGridEvery doNotUseMarginsForDrawingGridOrigin
+	drawingGridHorizontalOrigin drawingGridVerticalOrigin doNotShadeFormData noPunctuationKerning
+	characterSpacingControl printTwoOnOne strictFirstAndLastChars noLineBreaksAfter noLineBreaksBefore
+	savePreviewPicture doNotValidateAgainstSchema saveInvalidXml ignoreMixedContent
+	alwaysShowPlaceholderText doNotDemarcateInvalidXml saveXmlDataOnly useXSLTWhenSaving saveThroughXslt
+	showXMLTags alwaysMergeEmptyNamespace updateFields`)
+
+// beforeSetting lists what the schema places before a setting.
+func beforeSetting(name string) []string {
+	return settingsOrder[:slices.Index(settingsOrder, name)]
+}
 
 // Header returns the header of the section for a kind of page.
 func (s *section) Header(kind ...lauda.PageKind) (lauda.Container, error) {
@@ -179,8 +191,35 @@ func (d *Document) useEvenAndOddHeaders() error {
 		return err
 	}
 	if childNamed(root, "evenAndOddHeaders") == nil {
-		document.InsertAfterAny(root, b.el("evenAndOddHeaders"), beforeEvenAndOdd)
+		document.InsertAfterAny(root, b.el("evenAndOddHeaders"), beforeSetting("evenAndOddHeaders"))
 		d.core.Changed(part)
 	}
+	return nil
+}
+
+// SetUpdateFields asks Word to bring the fields up to date when the document is
+// opened, such as the page numbers of a table of contents. Word asks the reader
+// before doing it. False takes the request away.
+func (d *Document) SetUpdateFields(update bool) error {
+	part, err := d.linkedPart("settings", settingsType, update)
+	if err != nil || part == "" {
+		return err
+	}
+	b, root, err := d.builder(part)
+	if err != nil {
+		return err
+	}
+	old := childNamed(root, "updateFields")
+	switch {
+	case update && old == nil:
+		document.InsertAfterAny(root, b.el("updateFields", "val", "true"), beforeSetting("updateFields"))
+	case update:
+		old.ReplaceWith(b.el("updateFields", "val", "true"))
+	case old != nil:
+		old.Remove()
+	default:
+		return nil
+	}
+	d.core.Changed(part)
 	return nil
 }

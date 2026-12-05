@@ -5,16 +5,12 @@ package document
 
 import (
 	"fmt"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
-
-// A mark is written ${name}. The name may hold any character but braces and "$".
-var markPattern = regexp.MustCompile(`\$\{([^{}$]+)\}`)
 
 // Barrier is a separator that nobody reads, used where a mark must not cross,
 // such as the limit of a field. Text() leaves it out.
@@ -161,10 +157,10 @@ type mark struct {
 }
 
 // marks finds the marks of a paragraph that are not interrupted by a separator.
-func marks(pieces []Piece) []mark {
+func (b *Base) marks(pieces []Piece) []mark {
 	text := join(pieces)
 	var found []mark
-	for _, m := range markPattern.FindAllStringSubmatchIndex(text, -1) {
+	for _, m := range b.delimiters.find(text) {
 		if !crossesSeparator(pieces, m[0], m[1]) {
 			found = append(found, mark{name: text[m[2]:m[3]], begin: m[0], end: m[1], duplicate: duplicateAt(pieces, m[0])})
 		}
@@ -192,7 +188,7 @@ func (b *Base) Variables() ([]string, error) {
 	var names []string
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			for _, m := range marks(b.dialect.Pieces(p.node)) {
+			for _, m := range b.marks(b.dialect.Pieces(p.node)) {
 				if !slices.Contains(names, m.name) {
 					names = append(names, m.name)
 				}
@@ -202,7 +198,8 @@ func (b *Base) Variables() ([]string, error) {
 	return names, nil
 }
 
-// SetValue fills every ${name}. The name may be given with or without ${}.
+// SetValue fills every mark of that name, which may be given with or without the
+// delimiters.
 func (b *Base) SetValue(name, value string) (int, error) {
 	return b.SetValues(map[string]string{name: value})
 }
@@ -217,7 +214,7 @@ func (b *Base) SetValues(values map[string]string) (int, error) {
 func (b *Base) setValues(scope *Scope, values map[string]string) (int, error) {
 	byName := make(map[string]string, len(values))
 	for name, value := range values {
-		key := markName(name)
+		key := b.markName(name)
 		if other, ok := byName[key]; ok && other != value {
 			return 0, fmt.Errorf("%w: mark %q given two values", lauda.ErrInvalidReference, key)
 		}
@@ -244,14 +241,6 @@ func (b *Base) setValues(scope *Scope, values map[string]string) (int, error) {
 	return total, nil
 }
 
-// markName accepts a name written with or without ${}.
-func markName(name string) string {
-	if inner, ok := strings.CutPrefix(name, "${"); ok {
-		return strings.TrimSuffix(inner, "}")
-	}
-	return name
-}
-
 // Writer puts a value in a text node.
 type Writer func(node *xmltree.Node, value string)
 
@@ -261,7 +250,7 @@ type Writer func(node *xmltree.Node, value string)
 // text before has to be written in that node, with write. It returns how many
 // marks were replaced.
 func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, node *xmltree.Node, before, after string, write Writer) error) (int, error) {
-	name = markName(name)
+	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
@@ -296,7 +285,7 @@ type cutter struct {
 
 func (b *Base) cutter(paragraph *xmltree.Node, name string) *cutter {
 	c := &cutter{base: b, pieces: b.dialect.Pieces(paragraph)}
-	c.marks = slices.DeleteFunc(marks(c.pieces), func(m mark) bool { return m.name != name })
+	c.marks = slices.DeleteFunc(b.marks(c.pieces), func(m mark) bool { return m.name != name })
 	if len(c.marks) == 0 {
 		return c
 	}
@@ -366,7 +355,7 @@ type Mark struct {
 
 // Alone finds the paragraphs that contain nothing but ${name}.
 func (b *Base) Alone(scope *Scope, name string) ([]Mark, error) {
-	name = markName(name)
+	name = b.markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
 		return nil, err
@@ -374,7 +363,7 @@ func (b *Base) Alone(scope *Scope, name string) ([]Mark, error) {
 	var found []Mark
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			if strings.TrimSpace(read(b.dialect.Pieces(p.node))) == "${"+name+"}" {
+			if strings.TrimSpace(read(b.dialect.Pieces(p.node))) == b.delimiters.mark(name) {
 				found = append(found, Mark{Part: s.name, Node: p.node, Duplicate: p.duplicate})
 			}
 		}
@@ -390,7 +379,7 @@ func (b *Base) Alone(scope *Scope, name string) ([]Mark, error) {
 func (b *Base) fill(node *xmltree.Node, values map[string]string) (count int, changed bool) {
 	pieces := b.dialect.Pieces(node)
 	var edits []edit
-	for _, m := range marks(pieces) {
+	for _, m := range b.marks(pieces) {
 		value, wanted := values[m.name]
 		if !wanted {
 			continue

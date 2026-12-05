@@ -7,6 +7,8 @@
 - `TextStyle`: `UnderlineStyle` (double, thick, dotted, dashed, wavy, words only),
   `DoubleStrike`, `LetterSpacing`, `Hidden` and `Language`.
 - `ParagraphStyle`: `KeepLines`, `WidowControl` and `ContextualSpacing`.
+- `WithDelimiters` opens a template whose marks are written another way, such as `{{name}}`.
+- `docx.Document.SetUpdateFields` asks Word to update the fields when opening.
 
 ## 0.21.0 — 2026-12-05
 
