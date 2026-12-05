@@ -1,6 +1,6 @@
 // Builds a .docx or an .odt from scratch with a header and footer, named styles, formatted
-// text, tables, lists, images, a table of contents, links, a footnote and a second
-// section in landscape.
+// text, tables, lists, images, a table of contents, links, a footnote, a comment and
+// a second section in landscape.
 //
 // The same code writes both formats; only the first line differs.
 //
@@ -102,7 +102,9 @@ func main() {
 	first.AddCell(lauda.Cm(4)).AddText("Aprovado")
 	second := table.AddRow()
 	second.AddCell(lauda.Cm(8)).AddText("Olhal giratório")
-	second.AddCell(lauda.Cm(4)).AddText("Reprovado", lauda.TextStyle{Bold: true, Color: "C62828"})
+	// A comment for the reviewer, beside the text.
+	second.AddCell(lauda.Cm(4)).AddText("Reprovado", lauda.TextStyle{Bold: true, Color: "C62828"}).
+		AddComment("Revisor fictício").AddText("Confirmar a medição antes de emitir.")
 
 	total := table.AddRow()
 	total.AddCell(lauda.Cm(13), lauda.CellStyle{ColSpan: 2}).

@@ -1,0 +1,232 @@
+package docx
+
+// Content controls (w:sdt): fields of a form, with a tag and a title chosen by
+// whoever built the template. OpenDocument has nothing equivalent, so they are
+// offered only here.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+// Control is a content control of the document.
+type Control struct {
+	Tag   string // name for programs
+	Title string // name shown in Word
+	Type  string // "richText", "text", "date", "comboBox", "dropDownList", "picture", "checkbox"...
+	Text  string // current value; empty while it shows the placeholder
+}
+
+// Elements of w:sdtPr that say what kind of control it is.
+var controlTypes = []string{
+	"text", "date", "comboBox", "dropDownList", "picture", "checkbox", "richText",
+	"docPartObj", "docPartList", "group", "citation", "equation", "bibliography",
+	"repeatingSection", "repeatingSectionItem",
+}
+
+// The kinds whose value is plain text.
+var textControls = []string{"richText", "text", "date", "comboBox", "dropDownList"}
+
+type control struct {
+	part                 string
+	properties, contents *xmltree.Node
+	Control
+}
+
+// controls finds the content controls of every story, in reading order.
+func (d *Document) controls() ([]control, error) {
+	stories, err := dialect{d}.Stories()
+	if err != nil {
+		return nil, err
+	}
+	var found []control
+	for _, part := range stories {
+		tree, err := d.Tree(part)
+		if err != nil {
+			return nil, err
+		}
+		tree.Root().Walk(func(node *xmltree.Node) bool {
+			if word(node) != "sdt" {
+				return !(dialect{d}).Duplicate(node)
+			}
+			c := control{part: part, properties: childNamed(node, "sdtPr"), contents: childNamed(node, "sdtContent")}
+			if c.contents == nil {
+				return true
+			}
+			c.Type = "richText" // a control that names no type
+			if c.properties != nil {
+				c.Tag = attribute(childNamed(c.properties, "tag"), "val")
+				c.Title = attribute(childNamed(c.properties, "alias"), "val")
+				for _, child := range c.properties.Children() {
+					// Check boxes come from a later version, in another namespace.
+					if slices.Contains(controlTypes, child.Name().Local) {
+						c.Type = child.Name().Local
+					}
+				}
+			}
+			if c.properties == nil || childNamed(c.properties, "showingPlcHdr") == nil {
+				c.Text = d.contentText(c.contents)
+			}
+			found = append(found, c)
+			return true
+		})
+	}
+	return found, nil
+}
+
+// contentText joins the text of the content of a control, a paragraph a line.
+func (d *Document) contentText(contents *xmltree.Node) string {
+	var lines []string
+	contents.Walk(func(node *xmltree.Node) bool {
+		if word(node) == "p" {
+			lines = append(lines, d.PlainText(node))
+			return false
+		}
+		return true
+	})
+	if len(lines) == 0 { // the control sits inside a paragraph
+		return d.PlainText(contents)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// Controls lists the content controls of the document.
+func (d *Document) Controls() ([]Control, error) {
+	found, err := d.controls()
+	if err != nil {
+		return nil, err
+	}
+	var controls []Control
+	for _, c := range found {
+		controls = append(controls, c.Control)
+	}
+	return controls, nil
+}
+
+// SetControl writes the value in every content control whose tag or title is
+// name and returns how many were filled. It fills text, date and list
+// controls; the others, and controls bound to data kept elsewhere in the file,
+// give ErrUnsupported, and then nothing is changed.
+func (d *Document) SetControl(name, value string) (int, error) {
+	found, err := d.controls()
+	if err != nil {
+		return 0, err
+	}
+	var wanted []control
+	for _, c := range found {
+		if name == "" || (c.Tag != name && c.Title != name) {
+			continue
+		}
+		reason := ""
+		switch {
+		case !slices.Contains(textControls, c.Type):
+			reason = "of type " + c.Type
+		case c.properties != nil && childNamed(c.properties, "dataBinding") != nil:
+			// Word would put the bound data back over the value.
+			reason = "is bound to data"
+		case !fillable(c.contents):
+			reason = "holds a table or another control"
+		}
+		if reason != "" {
+			return 0, fmt.Errorf("%w: control %q %s", lauda.ErrUnsupported, name, reason)
+		}
+		wanted = append(wanted, c)
+	}
+	for _, c := range wanted {
+		if err := d.fillControl(c, value); err != nil {
+			return 0, err
+		}
+		d.Changed(c.part)
+	}
+	return len(wanted), nil
+}
+
+// fillable reports whether the content is a single place for text: runs,
+// paragraphs or one table cell.
+func fillable(contents *xmltree.Node) bool {
+	ok, rows, cells := true, 0, 0
+	contents.Walk(func(node *xmltree.Node) bool {
+		switch word(node) {
+		case "sdt", "tbl":
+			if node != contents {
+				ok = false
+			}
+		case "tr":
+			rows++
+		case "tc":
+			cells++
+		}
+		return true
+	})
+	return ok && rows == 0 && cells <= 1
+}
+
+// fillControl replaces the content with one run, keeping the first formatting.
+func (d *Document) fillControl(c control, value string) error {
+	b, _, err := d.builder(c.part)
+	if err != nil {
+		return err
+	}
+	placeholder := c.properties != nil && childNamed(c.properties, "showingPlcHdr") != nil
+
+	// Where the run goes: a paragraph of the content, or the content itself.
+	target := c.contents
+	if cell := childNamed(target, "tc"); cell != nil {
+		target = cell
+	}
+	if p := childNamed(target, "p"); p != nil {
+		for _, child := range target.Children() {
+			if child != p && word(child) != "tcPr" {
+				child.Remove()
+			}
+		}
+		target = p
+	}
+
+	// The formatting of the text there, unless it is the grey of a placeholder,
+	// in which case the one chosen for the control.
+	var format *xmltree.Node
+	if placeholder {
+		if c.properties != nil {
+			format = childNamed(c.properties, "rPr")
+		}
+		childNamed(c.properties, "showingPlcHdr").Remove()
+	} else {
+		target.Walk(func(node *xmltree.Node) bool {
+			if format == nil && word(node) == "r" {
+				format = childNamed(node, "rPr")
+			}
+			return format == nil
+		})
+	}
+	// The date picked before no longer matches the new text.
+	if c.properties != nil {
+		if date := childNamed(c.properties, "date"); date != nil {
+			for _, a := range date.Attrs() {
+				if a.Name.Local == "fullDate" {
+					date.RemoveAttr(a.Name.String())
+				}
+			}
+		}
+	}
+
+	run := b.el("r")
+	if format != nil {
+		run.Append(format.Clone())
+	}
+	t, content := b.el("t"), xmltree.NewText("")
+	t.Append(content)
+	run.Append(t)
+	for _, child := range target.Children() {
+		if word(child) != "pPr" && word(child) != "tcPr" {
+			child.Remove()
+		}
+	}
+	target.Append(run)
+	dialect{d}.Write(content, value)
+	return nil
+}

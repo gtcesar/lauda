@@ -4,8 +4,8 @@
 //
 // Documents can be opened, saved without losing content, read as text and
 // filled from template marks written as ${name}. Paragraphs, tables, images,
-// styles, lists, headers, footers, links, notes and tables of contents can be
-// created through Editor.
+// styles, lists, headers, footers, links, notes, comments and tables of contents
+// can be created through Editor. Tracked changes can be accepted or rejected.
 package lauda
 
 import (
@@ -40,6 +40,18 @@ type Document interface {
 	SetValue(name, value string) (int, error)
 	// SetValues fills several marks in a single pass.
 	SetValues(values map[string]string) (int, error)
+	// Comments lists the comments of the document.
+	Comments() ([]Comment, error)
+	// RemoveComments deletes every comment and returns how many there were.
+	RemoveComments() (int, error)
+	// Changes lists the tracked changes still pending.
+	Changes() ([]Change, error)
+	// AcceptChanges makes every pending change final and returns how many
+	// there were.
+	AcceptChanges() (int, error)
+	// RejectChanges undoes every pending change and returns how many there
+	// were. Nothing is touched if one of them cannot be undone.
+	RejectChanges() (int, error)
 	// Part returns a copy of the content of one of those files.
 	Part(name string) ([]byte, error)
 	// Save writes the document to any destination: file, HTTP response, buffer.

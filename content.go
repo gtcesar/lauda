@@ -163,6 +163,10 @@ type Paragraph interface {
 	AddFootnote() Paragraph
 	// AddEndnote is like AddFootnote, with the note at the end of the document.
 	AddEndnote() Paragraph
+	// AddComment comments on what the paragraph holds so far and returns the
+	// paragraph of the comment, where its text is added. Comments are only
+	// accepted in the body.
+	AddComment(author string) Paragraph
 }
 
 // Table is built row by row.

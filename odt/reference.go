@@ -114,7 +114,7 @@ func (p *paragraph) note(class, prefix, styleName string) lauda.Paragraph {
 	detached := &paragraph{builder: p.builder, node: p.el("text:p")}
 	inNote := false
 	for node := p.node; node != nil; node = node.Parent() {
-		inNote = inNote || textName(node) == "note"
+		inNote = inNote || textName(node) == "note" || node.Is("office:annotation")
 	}
 	if p.part != contentName || inNote {
 		p.doc.Fail(fmt.Errorf("%w: note outside the body", lauda.ErrUnsupported))

@@ -225,6 +225,34 @@ p.AddEndnote().AddText("Shown at the end of the document.")
 - `AddFootnote` and `AddEndnote` return the paragraph of the note. Notes are accepted
   only in the body, not in headers, footers or other notes.
 
+## 📝 Reviewing and forms
+
+```go
+body.AddText("Rejected").AddComment("Ana").AddText("Check the measurement.")
+
+comments, _ := doc.Comments() // author, date and text
+changes, _ := doc.Changes()   // pending tracked changes
+doc.AcceptChanges()           // or doc.RejectChanges()
+doc.RemoveComments()
+```
+
+- A comment covers what its paragraph holds at that point. Comments are only accepted in
+  the body.
+- The library reads, accepts and rejects tracked changes; it does not record new ones.
+- In `.odt` the formatting of before a change is not stored, so `RejectChanges` returns
+  `ErrUnsupported` if there is a change of formatting, and touches nothing.
+
+Content controls are a Word feature, so they live in `lauda/docx`:
+
+```go
+doc, _ := docx.Open("form.docx")
+controls, _ := doc.Controls()            // tag, title, type and value
+doc.SetControl("client", "Acme Ltda.")  // by tag or title
+```
+
+Text, rich text, date and list controls can be filled. Check boxes, pictures, controls
+holding tables and controls bound to data return `ErrUnsupported`.
+
 ## ↔️ Where the formats differ
 
 The code is the same; a few results are not, because the formats work differently.
@@ -235,6 +263,8 @@ The code is the same; a few results are not, because the formats work differentl
 | First and even pages | show only what you put in them | set both header and footer to be sure of the result |
 | `FirstNumber` in the first section | any time | after the section has a paragraph or table |
 | Page numbers in a table of contents | empty until the editor updates it | shown by LibreOffice |
+| Rejecting a change of formatting | supported | `ErrUnsupported` |
+| Content controls | `Controls`, `SetControl` | — |
 | `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
 
@@ -258,7 +288,7 @@ The code is the same; a few results are not, because the formats work differentl
 | 0.6 | named styles and lists | ✅ |
 | 0.7 | `.odt` parity for document creation | ✅ |
 | 0.8 | links, bookmarks, notes, table of contents | ✅ |
-| 0.9 | comments, tracked changes, content controls | |
+| 0.9 | comments, tracked changes, content controls | ✅ |
 | 1.0 | stable API | |
 
 ## 🧪 Development

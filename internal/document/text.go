@@ -114,10 +114,14 @@ func (b *Base) Text() (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
+// PlainText returns the text of one paragraph, as it reads.
+func (b *Base) PlainText(paragraph *xmltree.Node) string {
+	return strings.ReplaceAll(join(b.dialect.Pieces(paragraph)), Barrier, "")
+}
+
 // Line returns the text of a paragraph on a single line.
 func (b *Base) Line(paragraph *xmltree.Node) string {
-	text := strings.ReplaceAll(join(b.dialect.Pieces(paragraph)), Barrier, "")
-	return strings.Join(strings.Fields(text), " ")
+	return strings.Join(strings.Fields(b.PlainText(paragraph)), " ")
 }
 
 // mark is a ${name} found in a paragraph.

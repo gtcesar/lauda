@@ -150,7 +150,7 @@ func (d *Document) newPart(name, contentType, content string) (string, error) {
 	}
 	folder := path.Dir(d.mainPart)
 	part := ""
-	once := slices.Contains([]string{settingsType, stylesType, numberingType, footnotesType, endnotesType}, contentType)
+	once := slices.Contains([]string{settingsType, stylesType, numberingType, footnotesType, endnotesType, commentsType}, contentType)
 	if once && !used[strings.ToLower(path.Join(folder, name+".xml"))] {
 		part = path.Join(folder, name+".xml")
 	}

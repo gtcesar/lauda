@@ -31,6 +31,7 @@ var namespaces = []struct{ prefix, uri string }{
 	{"fo", "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"},
 	{"svg", "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"},
 	{"xlink", "http://www.w3.org/1999/xlink"},
+	{"dc", "http://purl.org/dc/elements/1.1/"},
 }
 
 // The order of the sections of content.xml and styles.xml.

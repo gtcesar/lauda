@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+- `AddComment`, `Comments` and `RemoveComments`.
+- Tracked changes: `Changes`, `AcceptChanges` and `RejectChanges`.
+- Content controls of `.docx`: `docx.Document.Controls` and `SetControl`.
+- Breaking: `Document` and `Paragraph` have new methods.
+
 ## 0.8.0 (unreleased)
 
 - `AddLink` for addresses and bookmarks, `AddBookmark`, `AddFootnote` and `AddEndnote`.
