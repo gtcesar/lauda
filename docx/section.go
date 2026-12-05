@@ -91,6 +91,9 @@ func (d *Document) Sections() ([]lauda.Section, error) {
 // new one, on a new page. The new section has the same pages as the previous
 // one and shows its headers and footers until it gets its own.
 func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
+	if err := document.CheckPage(first(style)); err != nil {
+		return nil, err
+	}
 	b, body, last, err := d.mainBody()
 	if err != nil {
 		return nil, err

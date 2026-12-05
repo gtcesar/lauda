@@ -4,6 +4,7 @@ package odt
 // it covers hold a table:covered-table-cell.
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/gtcesar/lauda"
@@ -40,6 +41,12 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		node.SetAttr("table:style-name", c.auto("table", "", []*xmltree.Node{props}))
 	}
 	c.add(node)
+	c.doc.core.Check(func() error {
+		if node.Parent() == nil {
+			return nil // removed since
+		}
+		return document.CheckTable(node, "table-row", "table-cell", "covered-table-cell")
+	})
 	return &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
 }
 
@@ -114,6 +121,14 @@ func (r *row) skipCovered() {
 func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	s := document.First(style)
 	columns := max(s.ColSpan, 1)
+	if err := document.CheckSpans(s); err != nil {
+		r.doc.core.Fail(err)
+	}
+	for start, above := range r.covered {
+		if start < r.column+columns && start+above.columns > r.column {
+			r.doc.core.Fail(fmt.Errorf("%w: cells that overlap", lauda.ErrInvalidStyle))
+		}
+	}
 	node := r.el("table:table-cell", "office:value-type", "string")
 
 	// The padding matches the default of Word.

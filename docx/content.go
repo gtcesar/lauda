@@ -125,6 +125,10 @@ func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph 
 // paragraphProps builds the w:pPr of a style, in the order of the schema.
 func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 	props := b.el("pPr")
+	if err := document.CheckParagraph(s); err != nil {
+		b.doc.core.Fail(err)
+		return props
+	}
 	if s.Style != "" {
 		if id, ok := b.styleRef(s.Style, false); ok {
 			props.Append(b.el("pStyle", "val", id))
@@ -176,6 +180,10 @@ func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 // textProps builds the w:rPr of a style, in the order of the schema.
 func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	props := b.el("rPr")
+	if err := document.CheckText(s); err != nil {
+		b.doc.core.Fail(err)
+		return props
+	}
 	if s.Style != "" {
 		if id, ok := b.styleRef(s.Style, true); ok {
 			props.Append(b.el("rStyle", "val", id))

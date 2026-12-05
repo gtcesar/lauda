@@ -4,10 +4,12 @@ package document
 // because each one describes its own XML through the Dialect interface.
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 
+	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -167,11 +169,16 @@ func (b *Base) SetValue(name, value string) (int, error) {
 }
 
 // SetValues fills all marks in one pass, so a value that looks like a mark is
-// never filled again.
+// never filled again. A mark given twice, as "x" and "${x}", with different
+// values is refused and nothing is filled.
 func (b *Base) SetValues(values map[string]string) (int, error) {
 	byName := make(map[string]string, len(values))
 	for name, value := range values {
-		byName[markName(name)] = value
+		key := markName(name)
+		if other, ok := byName[key]; ok && other != value {
+			return 0, fmt.Errorf("%w: mark %q given two values", lauda.ErrInvalidReference, key)
+		}
+		byName[key] = value
 	}
 
 	stories, err := b.stories()

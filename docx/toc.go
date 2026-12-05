@@ -189,6 +189,12 @@ func (t *toc) build() {
 	for _, child := range t.content.Children() {
 		child.Remove()
 	}
+	// The headings are in the body, wherever the table of contents is.
+	main, _, err := d.builder(d.mainPart)
+	if err != nil {
+		d.core.Fail(err)
+		return
+	}
 
 	styled := func(style string) (p, props *xmltree.Node) {
 		p, props = b.el("p"), b.el("pPr")
@@ -222,7 +228,7 @@ func (t *toc) build() {
 
 	var last *xmltree.Node
 	for i, h := range headings {
-		name, err := b.anchor(h.node)
+		name, err := main.anchor(h.node)
 		if err != nil {
 			d.core.Fail(err)
 			return

@@ -198,6 +198,10 @@ var alignments = map[lauda.Align]string{
 
 func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 	props := b.el("style:paragraph-properties")
+	if err := document.CheckParagraph(s); err != nil {
+		b.doc.core.Fail(err)
+		return props
+	}
 	if value, ok := alignments[s.Align]; ok {
 		props.SetAttr("fo:text-align", value)
 	}
@@ -221,6 +225,10 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 
 func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	props := b.el("style:text-properties")
+	if err := document.CheckText(s); err != nil {
+		b.doc.core.Fail(err)
+		return props
+	}
 	// Western, Asian and complex scripts have separate attributes.
 	all := func(name, value string) {
 		props.SetAttr("fo:"+name, value)

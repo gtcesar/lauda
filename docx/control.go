@@ -130,6 +130,8 @@ func (d *Document) SetControl(name, value string) (int, error) {
 			reason = "is bound to data"
 		case !fillable(c.contents):
 			reason = "holds a table or another control"
+		case word(c.contents.Parent().Parent()) == "tr" && childNamed(c.contents, "tc") == nil:
+			reason = "has no cell"
 		}
 		if reason != "" {
 			return 0, fmt.Errorf("%w: control %q %s", lauda.ErrUnsupported, name, reason)
@@ -165,6 +167,23 @@ func fillable(contents *xmltree.Node) bool {
 	return ok && rows == 0 && cells <= 1
 }
 
+// blockLevel reports whether the content of a control stands among paragraphs,
+// not inside one.
+func blockLevel(contents *xmltree.Node) bool {
+	node := contents.Parent()
+	for node != nil && (word(node) == "sdt" || word(node) == "sdtContent") {
+		node = node.Parent()
+	}
+	if node == nil {
+		return false
+	}
+	switch word(node) {
+	case "body", "tc", "hdr", "ftr", "txbxContent", "footnote", "endnote", "comment", "docPartBody":
+		return true
+	}
+	return false
+}
+
 // fillControl replaces the content with one run, keeping the first formatting.
 func (d *Document) fillControl(c control, value string) error {
 	b, _, err := d.builder(c.part)
@@ -184,6 +203,16 @@ func (d *Document) fillControl(c control, value string) error {
 				child.Remove()
 			}
 		}
+		target = p
+	} else if word(target) == "tc" || blockLevel(c.contents) {
+		// Runs may not sit there by themselves.
+		for _, child := range target.Children() {
+			if word(child) != "tcPr" {
+				child.Remove()
+			}
+		}
+		p = b.el("p")
+		target.Append(p)
 		target = p
 	}
 

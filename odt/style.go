@@ -11,6 +11,7 @@ import (
 	"unicode"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -119,6 +120,9 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	if strings.TrimSpace(style.Name) == "" || style.Level < 0 || style.Level > 9 {
 		return fmt.Errorf("%w: empty name or level outside 0 to 9", lauda.ErrInvalidStyle)
 	}
+	if err := document.CheckNamed(style); err != nil {
+		return err
+	}
 	b, err := d.builder(stylesName)
 	if err != nil {
 		return err
@@ -171,8 +175,19 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 		return nil
 	}
 	basedOn := style.BasedOn
+	if basedOn != "" {
+		parent, err := d.findStyle(basedOn, style.Character)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(basedOn, style.Name) || (parent != nil && inherits(list, parent.ID, id)) {
+			return fmt.Errorf("%w: %q would inherit from itself", lauda.ErrInvalidStyle, style.Name)
+		}
+	}
 	if basedOn == "" && !style.Character && id != "Standard" {
-		basedOn = b.standard()
+		if standard := b.standard(); !inherits(list, standard, id) {
+			basedOn = standard
+		}
 	}
 	if err := reference("style:parent-style-name", basedOn); err != nil {
 		return err
@@ -206,6 +221,9 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 
 // SetDefaultText sets the formatting of all text that says nothing else.
 func (d *Document) SetDefaultText(style lauda.TextStyle) error {
+	if err := document.CheckText(style); err != nil {
+		return err
+	}
 	b, err := d.builder(stylesName)
 	if err != nil {
 		return err
@@ -262,4 +280,23 @@ func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 	p := c.paragraphElement(lauda.ParagraphStyle{Style: name}, level)
 	c.add(p)
 	return (&paragraph{builder: c.builder, node: p}).AddText(text)
+}
+
+// inherits reports whether the style from is, or is based on, the style id.
+func inherits(list []styleEntry, from, id string) bool {
+	seen := map[string]bool{}
+	for from != "" && !seen[from] {
+		if strings.EqualFold(from, id) {
+			return true
+		}
+		seen[from] = true
+		next := ""
+		for _, s := range list {
+			if s.ID == from {
+				next, _ = s.node.Attr("style:parent-style-name")
+			}
+		}
+		from = next
+	}
+	return false
 }

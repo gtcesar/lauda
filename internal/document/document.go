@@ -29,6 +29,8 @@ type Base struct {
 	dirty map[string]bool
 	err   error    // first problem found while building content
 	hooks []func() // work left for the moment of saving
+
+	checks []func() error // conditions verified at every save
 }
 
 // ReadFile loads a file, refusing it before reading if it is over the limit.
@@ -97,6 +99,10 @@ func (b *Base) Fail(err error) {
 // must give the same result.
 func (b *Base) BeforeSave(work func()) { b.hooks = append(b.hooks, work) }
 
+// Check registers a condition verified at every save. Unlike Fail, its error is
+// not kept: the document can be completed and saved again.
+func (b *Base) Check(check func() error) { b.checks = append(b.checks, check) }
+
 // flush writes the changed trees back into the package.
 func (b *Base) flush() error {
 	if b.err == nil {
@@ -106,6 +112,11 @@ func (b *Base) flush() error {
 	}
 	if b.err != nil {
 		return b.err
+	}
+	for _, check := range b.checks {
+		if err := check(); err != nil {
+			return err
+		}
 	}
 	for name := range b.dirty {
 		if err := b.Package.Set(name, b.trees[name].Bytes()); err != nil {

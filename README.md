@@ -146,6 +146,10 @@ func write(doc lauda.Editor) error { /* works for .docx and .odt */ }
 The body, a table cell, a header and the place of a mark are all a `Container`, so they
 accept the same content.
 
+A table needs at least one row, and each row a cell or a place taken by a merged cell from
+above: `Save` returns `ErrInvalidStyle` until it does. Merged cells that overlap, and
+negative sizes or spaces, are refused with the same error.
+
 ## 🖼️ Images
 
 PNG, JPEG and GIF, given as bytes:
@@ -209,7 +213,8 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
 ```
 
 - A style is found by its name or id; `doc.Styles()` lists them.
-- `DefineStyle` with the name of an existing style replaces its whole definition.
+- `DefineStyle` with the name of an existing style replaces its whole definition. A style
+  cannot be based on itself, directly or through its parents.
 - `SetDefaultText` is the base of the document: styles that set a font or size still win.
 - Each `AddList` counts on its own; levels go from 0 to 8.
 
@@ -273,7 +278,8 @@ returned by `Save` or `SaveFile`.
 | `ErrTooLarge`, `ErrUnsafeName` | a safety limit was hit (see `WithLimits`) |
 | `ErrWrongFormat`, `ErrEncrypted` | not the expected format, or password protected |
 | `ErrInvalidStyle`, `ErrUnknownStyle` | a value or style name cannot be used |
-| `ErrInvalidImage`, `ErrInvalidReference` | bad image, link or bookmark |
+| `ErrInvalidImage` | not a PNG, JPEG or GIF, or a truncated one |
+| `ErrInvalidReference` | bad link or bookmark, or a mark given two different values |
 | `ErrUnsupported` | the library does not do this for this document |
 | `ErrPartNotFound` | the package lacks a file it refers to |
 

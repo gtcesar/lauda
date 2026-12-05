@@ -258,6 +258,9 @@ func (s *section) layout() (b *builder, master, layout *xmltree.Node, err error)
 // AddSection ends the current section where the document ends now and starts a
 // new one, on a new page, with a copy of its pages, header and footer.
 func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
+	if err := document.CheckPage(document.First(style)); err != nil {
+		return nil, err
+	}
 	current, err := d.Section()
 	if err != nil {
 		return nil, err

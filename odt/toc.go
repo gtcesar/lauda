@@ -46,9 +46,9 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 	source := c.el("text:table-of-content-source", "text:outline-level", strconv.Itoa(s.MaxLevel))
 	if s.Title != "" {
 		template := c.el("text:index-title-template", "text:style-name", t.title)
-		template.Append(xmltree.NewText(""))
+		// The template holds plain text only: no elements for spaces or tabs.
+		template.Append(xmltree.NewText(strings.Join(strings.Fields(s.Title), " ")))
 		source.Append(template)
-		(&paragraph{builder: c.builder, node: template}).AddText(s.Title)
 	}
 	// Without a style of their own the links of the entries would be drawn as
 	// web links.
@@ -173,6 +173,12 @@ func (t *toc) build() {
 	for _, child := range t.body.Children() {
 		child.Remove()
 	}
+	// The headings are in the body, wherever the table of contents is.
+	main, err := d.builder(contentName)
+	if err != nil {
+		d.core.Fail(err)
+		return
+	}
 	if t.style.Title != "" {
 		title := b.el("text:index-title", "text:name", t.name+"_Head")
 		p := b.el("text:p", "text:style-name", t.title)
@@ -181,7 +187,7 @@ func (t *toc) build() {
 		(&paragraph{builder: b, node: p}).AddText(t.style.Title)
 	}
 	for _, h := range headings {
-		name, err := b.anchor(h.node)
+		name, err := main.anchor(h.node)
 		if err != nil {
 			d.core.Fail(err)
 			return

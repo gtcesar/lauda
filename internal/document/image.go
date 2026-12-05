@@ -4,6 +4,7 @@ package document
 
 import (
 	"bytes"
+	"encoding/binary"
 	"fmt"
 	"image"
 	"math"
@@ -26,17 +27,115 @@ type Picture struct {
 	Height      int
 }
 
-// ReadPicture checks the data. Only the header is read: the pixels are never
-// decoded, and the image is stored exactly as given.
+// ReadPicture checks the data. The header is read and the structure is followed
+// to the end, to refuse a truncated file. The pixels are never decoded, and the
+// image is stored exactly as given.
 func ReadPicture(data []byte) (Picture, error) {
 	config, format, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || config.Width <= 0 || config.Height <= 0 {
+	if err != nil || config.Width <= 0 || config.Height <= 0 || !complete(format, data) {
 		return Picture{}, lauda.ErrInvalidImage
 	}
 	return Picture{
 		Data: data, Extension: format, ContentType: "image/" + format,
 		Width: config.Width, Height: config.Height,
 	}, nil
+}
+
+// complete reports whether a PNG, JPEG or GIF reaches its end. Whatever comes
+// after the end, as some cameras write, does not matter.
+func complete(format string, data []byte) bool {
+	switch format {
+	case "png":
+		return completePNG(data)
+	case "jpeg":
+		return completeJPEG(data)
+	case "gif":
+		return completeGIF(data)
+	}
+	return false // another format registered by the application
+}
+
+// A PNG is a signature and a series of chunks, the last one named IEND.
+func completePNG(data []byte) bool {
+	for at := 8; at+12 <= len(data); {
+		size := int(binary.BigEndian.Uint32(data[at:]))
+		if size < 0 || size > len(data)-at-12 {
+			return false
+		}
+		if string(data[at+4:at+8]) == "IEND" {
+			return true
+		}
+		at += 12 + size
+	}
+	return false
+}
+
+// A JPEG has segments with their size up to the start of the scan, and the
+// marker FF D9 after it. Segments are skipped because a thumbnail inside one
+// has an end of its own.
+func completeJPEG(data []byte) bool {
+	for at := 2; at+4 <= len(data); {
+		if data[at] != 0xFF {
+			return false
+		}
+		switch marker := data[at+1]; {
+		case marker == 0xFF: // padding
+			at++
+		case marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7): // no size
+			at += 2
+		case marker == 0xDA:
+			return bytes.Contains(data[at+2:], []byte{0xFF, 0xD9})
+		default:
+			at += 2 + int(binary.BigEndian.Uint16(data[at+2:]))
+		}
+	}
+	return false
+}
+
+// A GIF is a header, an optional colour table and blocks up to the trailer.
+func completeGIF(data []byte) bool {
+	// table returns the size of the colour table announced by a flags byte.
+	table := func(flags byte) int {
+		if flags&0x80 == 0 {
+			return 0
+		}
+		return 3 << (flags&7 + 1)
+	}
+	if len(data) < 13 {
+		return false
+	}
+	at, images := 13+table(data[10]), 0
+	// blocks skips a series of sized blocks ended by an empty one.
+	blocks := func() bool {
+		for at < len(data) {
+			size := int(data[at])
+			at += 1 + size
+			if size == 0 {
+				return true
+			}
+		}
+		return false
+	}
+	for at < len(data) {
+		switch data[at] {
+		case 0x3B: // trailer
+			return images > 0
+		case 0x21: // extension: introducer and label
+			at += 2
+		case 0x2C: // image: descriptor, colour table and code size
+			if at+10 > len(data) {
+				return false
+			}
+			at += 10 + table(data[at+9]) + 1
+			images++
+		default:
+			return false
+		}
+		if !blocks() {
+			return false
+		}
+	}
+	return images > 0 && at == len(data) // some writers leave the trailer out
 }
 
 // Size applies the rules of lauda.ImageStyle. limit is the widest an image

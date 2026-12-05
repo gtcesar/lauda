@@ -4,9 +4,11 @@ package docx
 // keeps them, marked as continuation. This file adds those cells by itself.
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -47,6 +49,12 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	grid := c.el("tblGrid")
 	node.Append(props, grid)
 	c.add(node)
+	c.doc.core.Check(func() error {
+		if node.Parent() == nil {
+			return nil // removed since
+		}
+		return document.CheckTable(node, "tr", "tc")
+	})
 	return &table{builder: c.builder, node: node, grid: grid, pending: map[int]span{}}
 }
 
@@ -133,6 +141,14 @@ func (r *row) cell(width lauda.Length, columns int, merge string, s lauda.CellSt
 func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	s := first(style)
 	columns := max(s.ColSpan, 1)
+	if err := document.CheckSpans(s); err != nil {
+		r.doc.core.Fail(err)
+	}
+	for start, above := range r.covered {
+		if start < r.column+columns && start+above.columns > r.column {
+			r.doc.core.Fail(fmt.Errorf("%w: cells that overlap", lauda.ErrInvalidStyle))
+		}
+	}
 	merge := ""
 	if s.RowSpan > 1 {
 		merge = "restart"

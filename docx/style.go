@@ -150,6 +150,9 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	if strings.TrimSpace(style.Name) == "" || style.Level < 0 || style.Level > 9 {
 		return fmt.Errorf("%w: empty name or level outside 0 to 9", lauda.ErrInvalidStyle)
 	}
+	if err := document.CheckNamed(style); err != nil {
+		return err
+	}
 	part, err := d.stylesPart(true)
 	if err != nil {
 		return err
@@ -175,7 +178,7 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	if old != nil {
 		id = old.ID
 	} else {
-		id = newStyleID(style.Name, list)
+		id = newStyleID(style.Name, root)
 	}
 	node := b.el("style", "type", kind, "styleId", id)
 	if old != nil && old.isDefault {
@@ -207,9 +210,18 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 		return nil
 	}
 	basedOn := style.BasedOn
+	if basedOn != "" {
+		parent, err := d.findStyle(basedOn, style.Character)
+		if err != nil {
+			return err
+		}
+		if strings.EqualFold(basedOn, style.Name) || (parent != nil && inherits(list, parent.ID, id)) {
+			return fmt.Errorf("%w: %q would inherit from itself", lauda.ErrInvalidStyle, style.Name)
+		}
+	}
 	if basedOn == "" {
 		for _, s := range list {
-			if s.isDefault && s.Character == style.Character && s.ID != id {
+			if s.isDefault && s.Character == style.Character && !inherits(list, s.ID, id) {
 				basedOn = s.ID
 			}
 		}
@@ -243,8 +255,9 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	return nil
 }
 
-// newStyleID makes an id from the name, without spaces and not yet used.
-func newStyleID(name string, list []styleEntry) string {
+// newStyleID makes an id from the name, without spaces and not yet used by any
+// style of the part, those of tables and numbering included.
+func newStyleID(name string, root *xmltree.Node) string {
 	base := strings.Map(func(r rune) rune {
 		if unicode.IsLetter(r) || unicode.IsDigit(r) {
 			return r
@@ -255,7 +268,10 @@ func newStyleID(name string, list []styleEntry) string {
 		base = "Style"
 	}
 	id := base
-	for n := 2; slices.ContainsFunc(list, func(s styleEntry) bool { return strings.EqualFold(s.ID, id) }); n++ {
+	taken := func(s *xmltree.Node) bool {
+		return word(s) == "style" && strings.EqualFold(attribute(s, "styleId"), id)
+	}
+	for n := 2; slices.ContainsFunc(root.Children(), taken); n++ {
 		id = base + strconv.Itoa(n)
 	}
 	return id
@@ -264,6 +280,9 @@ func newStyleID(name string, list []styleEntry) string {
 // SetDefaultText sets the formatting of all text that says nothing else, such
 // as the font and size of the document. Styles of the document still win.
 func (d *Document) SetDefaultText(style lauda.TextStyle) error {
+	if err := document.CheckText(style); err != nil {
+		return err
+	}
 	part, err := d.stylesPart(true)
 	if err != nil {
 		return err
@@ -320,4 +339,23 @@ func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 		return c.AddText(text)
 	}
 	return c.AddParagraph(lauda.ParagraphStyle{Style: name}).AddText(text)
+}
+
+// inherits reports whether the style from is, or is based on, the style id.
+func inherits(list []styleEntry, from, id string) bool {
+	seen := map[string]bool{}
+	for from != "" && !seen[from] {
+		if strings.EqualFold(from, id) {
+			return true
+		}
+		seen[from] = true
+		next := ""
+		for _, s := range list {
+			if s.ID == from {
+				next = attribute(childNamed(s.node, "basedOn"), "val")
+			}
+		}
+		from = next
+	}
+	return false
 }

@@ -5,8 +5,9 @@ package lauda
 
 import "errors"
 
-// ErrInvalidReference: a link target or a bookmark name cannot be written.
-var ErrInvalidReference = errors.New("lauda: invalid link or bookmark")
+// ErrInvalidReference: a link target, a bookmark name or a template mark cannot
+// be used as given.
+var ErrInvalidReference = errors.New("lauda: invalid link, bookmark or mark")
 
 // TOCStyle sets up a table of contents.
 type TOCStyle struct {

@@ -12,6 +12,17 @@
   a header that points back to the body is not read twice.
 - `SaveFile` keeps the permissions of the file it replaces, and a new file follows
   the umask.
+- Breaking: input that used to produce an invalid file, or was ignored in silence, is now
+  an error: negative sizes, spaces and spans; a table without rows or a row without cells;
+  merged cells that overlap; a style that would be based on itself; a truncated image;
+  one mark given two different values to `SetValues`.
+- `DefineStyle`, `SetDefaultText` and `AddSection` return the error of an invalid style
+  instead of `nil`.
+- A table of contents placed in a header keeps the bookmarks of the headings, and its
+  title with several spaces no longer makes an invalid `.odt`.
+- `.docx`: filling an empty content control that stands among paragraphs or in a cell
+  creates the paragraph it needs; a new style no longer takes the id of a table or list
+  style.
 
 ## 0.10.0 — 2026-12-05
 

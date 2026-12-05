@@ -56,3 +56,77 @@ func CheckPage(style lauda.PageStyle) error {
 	}
 	return nil
 }
+
+// Largest font size accepted, in points: the limit of Word.
+const maxSize = 1638
+
+// CheckText refuses formatting of text that cannot be written.
+func CheckText(style lauda.TextStyle) error {
+	// "!(a && b)" also catches NaN, which fails every comparison.
+	if !(style.Size >= 0 && style.Size <= maxSize) {
+		return fmt.Errorf("%w: font size %v", lauda.ErrInvalidStyle, style.Size)
+	}
+	if style.Color != "" {
+		if _, err := Color(style.Color); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// CheckParagraph refuses formatting of a paragraph that cannot be written.
+func CheckParagraph(style lauda.ParagraphStyle) error {
+	if style.SpaceBefore < 0 || style.SpaceAfter < 0 {
+		return fmt.Errorf("%w: negative space around a paragraph", lauda.ErrInvalidStyle)
+	}
+	return nil
+}
+
+// CheckNamed refuses the formatting of a named style before anything changes.
+func CheckNamed(style lauda.NamedStyle) error {
+	if !style.Character {
+		if err := CheckParagraph(style.Paragraph); err != nil {
+			return err
+		}
+	}
+	return CheckText(style.Text)
+}
+
+// CheckSpans refuses a cell that covers a negative number of places.
+func CheckSpans(style lauda.CellStyle) error {
+	if style.ColSpan < 0 || style.RowSpan < 0 {
+		return fmt.Errorf("%w: negative cell span", lauda.ErrInvalidStyle)
+	}
+	return nil
+}
+
+// CheckTable refuses a table without rows, or with a row without cells. The
+// names are the ones each format gives to a row and to what fills it.
+func CheckTable(table *xmltree.Node, row string, cells ...string) error {
+	rows, empty := 0, false
+	var walk func(node *xmltree.Node)
+	walk = func(node *xmltree.Node) {
+		for _, child := range node.Children() {
+			if child.Kind() != xmltree.ElementKind {
+				continue
+			}
+			if child.Name().Local != row {
+				if child.Name().Local != "tbl" && child.Name().Local != "table" {
+					walk(child) // rows may be grouped, as header rows are
+				}
+				continue
+			}
+			rows++
+			if !slices.ContainsFunc(child.Children(), func(c *xmltree.Node) bool {
+				return c.Kind() == xmltree.ElementKind && slices.Contains(cells, c.Name().Local)
+			}) {
+				empty = true
+			}
+		}
+	}
+	walk(table)
+	if rows == 0 || empty {
+		return fmt.Errorf("%w: table without cells", lauda.ErrInvalidStyle)
+	}
+	return nil
+}
