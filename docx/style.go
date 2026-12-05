@@ -6,6 +6,7 @@ package docx
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -99,6 +100,18 @@ func attribute(node *xmltree.Node, name string) string {
 	return ""
 }
 
+// Word knows its own headings by the names "heading 1" to "heading 9", and
+// shows them with a capital, as they are named in a .odt.
+var builtInHeading = regexp.MustCompile(`(?i)^heading [1-9]$`)
+
+// shownName is the name of a style as given to the caller.
+func shownName(s styleEntry) string {
+	if !s.Character && builtInHeading.MatchString(s.Name) {
+		return "H" + s.Name[1:]
+	}
+	return s.Name
+}
+
 // findStyle looks for a style by id and then by name, ignoring case.
 func (d *Document) findStyle(name string, character bool) (*styleEntry, error) {
 	list, err := d.styleList()
@@ -140,6 +153,7 @@ func (d *Document) Styles() ([]lauda.StyleInfo, error) {
 	infos := make([]lauda.StyleInfo, len(list))
 	for i, s := range list {
 		infos[i] = s.StyleInfo
+		infos[i].Name = shownName(s)
 	}
 	return infos, nil
 }
@@ -187,6 +201,8 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	name := style.Name
 	if old != nil {
 		name = old.Name
+	} else if !style.Character && builtInHeading.MatchString(name) {
+		name = strings.ToLower(name)
 	}
 	node.Append(b.el("name", "val", name))
 

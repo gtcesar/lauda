@@ -77,8 +77,41 @@ func (c *container) insert(block *xmltree.Node) {
 		c.doc.core.Fail(fmt.Errorf("%w: a table inside a list item", lauda.ErrUnsupported))
 		return
 	}
+	// A section starts at its first block: what goes before that one takes
+	// over the start.
+	var top, start *xmltree.Node
+	if !c.anchor.After {
+		if top = bodyBlock(c.anchor.Node); top != nil {
+			if first := firstParagraph(top); first != nil && c.breakOf(first) != "" {
+				start = first
+			}
+		}
+	}
 	c.anchor.Insert(block)
+	if start != nil {
+		head := top
+		if block.Parent() == top.Parent() {
+			head = block
+		}
+		if first := firstParagraph(head); first != nil && first != start {
+			c.moveBreak(start, first)
+			c.dropBreak(start)
+			if c.doc.pending == start {
+				c.doc.pending = nil
+			}
+		}
+	}
 	c.doc.core.Changed(c.part)
+}
+
+// bodyBlock is the block of the body that is, or holds, the node, or nil.
+func bodyBlock(node *xmltree.Node) *xmltree.Node {
+	for ; node.Parent() != nil; node = node.Parent() {
+		if node.Parent().Is("office:text") {
+			return node
+		}
+	}
+	return nil
 }
 
 // previousElement is the element before a node, or nil.

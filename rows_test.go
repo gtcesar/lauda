@@ -277,3 +277,18 @@ func TestMovedMergeKeepsItsLook(t *testing.T) {
 		})
 	}
 }
+
+// A row written once for several keeps the refusals of any other row.
+func TestRemoveARepeatedRowThatHoldsAPicture(t *testing.T) {
+	const picture = `<draw:frame xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"><draw:image/></draw:frame>`
+	doc := odtWith(t, `<table:table><table:table-column/><table:table-row table:number-rows-repeated="2">`+
+		`<table:table-cell><text:p>`+picture+`</text:p></table:table-cell></table:table-row></table:table>`)
+	was := mainXML(t, doc)
+	row := tableIn(t, template(t, doc)).Rows()[0]
+	if err := row.Remove(); !errors.Is(err, lauda.ErrUnsupported) {
+		t.Errorf("Remove = %v", err)
+	}
+	if mainXML(t, doc) != was {
+		t.Errorf("changed: %s", mainXML(t, doc))
+	}
+}

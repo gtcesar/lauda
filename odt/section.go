@@ -178,10 +178,11 @@ func (b *builder) styleProperties(style *xmltree.Node) *xmltree.Node {
 // moveBreak passes the start of a section from one block to another.
 func (b *builder) moveBreak(from, to *xmltree.Node) {
 	master := b.breakOf(from)
-	name, _ := from.Attr("text:style-name")
+	attribute, family := styleAttribute(from)
+	name, _ := from.Attr(attribute)
 	var number string
 	if style := namedChild(childElement(b.root, "office:automatic-styles"), "style:style", name); style != nil {
-		number, _ = childAttr(style, "style:paragraph-properties", "style:page-number")
+		number, _ = childAttr(style, "style:"+family+"-properties", "style:page-number")
 	}
 	b.restyle(to, func(style *xmltree.Node) {
 		style.SetAttr("style:master-page-name", master)
@@ -189,6 +190,46 @@ func (b *builder) moveBreak(from, to *xmltree.Node) {
 			b.styleProperties(style).SetAttr("style:page-number", number)
 		}
 	})
+}
+
+// dropBreak leaves a block that no longer starts a section.
+func (b *builder) dropBreak(block *xmltree.Node) {
+	b.restyle(block, func(style *xmltree.Node) {
+		for _, properties := range style.Children() {
+			properties.RemoveAttr("style:page-number")
+		}
+		// An empty value says no to what the parent style asks.
+		parent, _ := style.Attr("style:parent-style-name")
+		if b.styleMaster(parent) != "" {
+			style.SetAttr("style:master-page-name", "")
+		} else {
+			style.RemoveAttr("style:master-page-name")
+		}
+	})
+}
+
+// styleMaster is the master page a named style or its parents start, or "".
+func (b *builder) styleMaster(name string) string {
+	if name == "" || !b.doc.core.Package.Has(stylesName) {
+		return ""
+	}
+	tree, err := b.doc.core.Tree(stylesName)
+	if err != nil {
+		return ""
+	}
+	styles := childElement(tree.Root(), "office:styles")
+	for seen := map[string]bool{}; name != "" && !seen[name]; {
+		seen[name] = true
+		style := namedChild(styles, "style:style", name)
+		if style == nil {
+			break
+		}
+		if master, ok := style.Attr("style:master-page-name"); ok {
+			return master
+		}
+		name, _ = style.Attr("style:parent-style-name")
+	}
+	return ""
 }
 
 func childAttr(node *xmltree.Node, element, attribute string) (string, bool) {

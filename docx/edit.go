@@ -61,11 +61,16 @@ func (b *builder) beside(node *xmltree.Node, kind string, after bool) (lauda.Con
 		anchor: &document.Anchor{Node: node, After: after}}, nil
 }
 
-// insert adds a block beside the anchor of the container.
-func (c *container) insert(block *xmltree.Node) {
+// insert adds a block beside the anchor of the container. ending is the end of
+// a section that has to stay after the blocks added, if any.
+func (c *container) insert(block, ending *xmltree.Node) {
 	if err := c.doc.core.Attached(c.part, c.anchor.Node); err != nil {
 		c.doc.core.Fail(err)
 		return
+	}
+	// What follows the last paragraph of a section is still part of it.
+	if ending == nil && c.anchor.After {
+		ending = sectionOf(c.anchor.Node)
 	}
 	c.anchor.Insert(block)
 	isTable := word(block) == "tbl"
@@ -75,11 +80,40 @@ func (c *container) insert(block *xmltree.Node) {
 	}
 	next := neighbour(block, 1)
 	if next == nil && word(block) != "p" && endsWithParagraph(block.Parent()) ||
-		isTable && next != nil && word(next) == "tbl" {
+		isTable && next != nil && word(next) == "tbl" ||
+		// Only a paragraph can end a section.
+		ending != nil && word(block) != "p" {
 		c.placeholder = c.el("p")
 		block.InsertAfter(c.placeholder)
 	}
+	if ending != nil {
+		last := block
+		if word(block) != "p" {
+			last = c.placeholder
+		}
+		c.endSection(last, ending)
+	}
 	c.doc.core.Changed(c.part)
+}
+
+// endSection makes the paragraph the last one of the section described by the
+// w:sectPr, which is taken from where it was.
+func (b *builder) endSection(paragraph, section *xmltree.Node) {
+	old := section.Parent()
+	section.Remove()
+	if old != nil && len(old.Children()) == 0 {
+		old.Remove()
+	}
+	props := childNamed(paragraph, "pPr")
+	if props == nil {
+		props = b.el("pPr")
+		paragraph.Prepend(props)
+	}
+	if change := childNamed(props, "pPrChange"); change != nil {
+		change.InsertBefore(section)
+	} else {
+		props.Append(section)
+	}
 }
 
 // neighbour is the previous (-1) or next (1) element that takes room on the

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Changed
+
+- In `.docx`, `Paragraph.Style` and `Styles` return "Heading 1" to "Heading 9" for the
+  built in headings, as in `.odt`, instead of "heading 1". The file keeps the names Word
+  knows. Code that compares with the old spelling has to follow.
+
 ### Fixed
 
 - A new `.odt` table with no `TableStyle.Width` is as wide as its columns, as in a `.docx`.
@@ -56,6 +62,12 @@
   `.docx`: it has a `HeadingLevel` and is in the table of contents.
 - `SetInline` and `SetImage` no longer slow down, nor use gigabytes of memory, with
   thousands of marks in one paragraph.
+- What `Before` and `After` write at the end or the start of a section stays in the section
+  of the block it was written beside. In `.docx`, `After` the last paragraph of a section
+  went to the next one; in `.odt`, `Before` the first block of a section went to the
+  previous one.
+- In `.odt`, `Row.Remove` on a row written once for several refuses what it refuses of any
+  other row, such as a picture.
 
 ## 0.20.0 — 2026-12-05
 

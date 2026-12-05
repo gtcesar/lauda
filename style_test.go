@@ -3,6 +3,7 @@ package lauda_test
 import (
 	"errors"
 	"io"
+	"slices"
 	"strings"
 	"testing"
 
@@ -122,5 +123,46 @@ func TestListsCountOnTheirOwn(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %s", want)
 		}
+	}
+}
+
+// A built in heading reads the same in both formats, however a .docx names it.
+func TestNameOfHeadings(t *testing.T) {
+	for name, doc := range blankEditors(t) {
+		t.Run(name, func(t *testing.T) {
+			body := template(t, doc)
+			made := body.AddHeading(1, "One")
+			if err := doc.DefineStyle(lauda.NamedStyle{Name: "Heading 2", Level: 2}); err != nil {
+				t.Fatal(err)
+			}
+			defined := body.AddParagraph(lauda.ParagraphStyle{Style: "heading 2"}).AddText("Two")
+			for want, p := range map[string]lauda.Paragraph{"Heading 1": made, "Heading 2": defined} {
+				if got := p.Style(); got != want {
+					t.Errorf("Style = %q, want %q", got, want)
+				}
+			}
+			styles, err := doc.Styles()
+			if err != nil {
+				t.Fatal(err)
+			}
+			var names []string
+			for _, s := range styles {
+				names = append(names, s.Name)
+			}
+			for _, want := range []string{"Heading 1", "Heading 2"} {
+				if !slices.Contains(names, want) {
+					t.Errorf("Styles = %q, no %q", names, want)
+				}
+			}
+			// Word knows its own headings by these names.
+			if name == "docx" {
+				xml := part(t, doc, "word/styles.xml")
+				for _, want := range []string{`w:val="heading 1"`, `w:val="heading 2"`} {
+					if !strings.Contains(xml, want) {
+						t.Errorf("no %s", want)
+					}
+				}
+			}
+		})
 	}
 }

@@ -217,14 +217,10 @@ func (r *row) Remove() error {
 	if table == nil {
 		return fmt.Errorf("%w: row outside a table", lauda.ErrWrongFormat)
 	}
-	// One of several rows written once.
-	if times := number(r.node, "table:number-rows-repeated"); times > 1 {
-		r.node.SetAttr("table:number-rows-repeated", strconv.Itoa(times-1))
-		r.doc.core.Changed(r.part)
-		return nil
-	}
+	// A row may be written once for several that are alike.
+	times := number(r.node, "table:number-rows-repeated")
 	rows := tableRows(table)
-	if len(rows) == 1 {
+	if len(rows) == 1 && times <= 1 {
 		return r.remove(table, isTable)
 	}
 	at := slices.Index(rows, r.node)
@@ -242,7 +238,7 @@ func (r *row) Remove() error {
 	var moves []move
 	moving := map[*xmltree.Node]bool{}
 	for column, cell := range cells {
-		if at+1 < len(rows) && cell.Is("table:table-cell") && number(cell, "table:number-rows-spanned") > 1 {
+		if times <= 1 && at+1 < len(rows) && cell.Is("table:table-cell") && number(cell, "table:number-rows-spanned") > 1 {
 			if number(rows[at+1], "table:number-rows-repeated") > 1 {
 				return fmt.Errorf("%w: merged cell over rows written as repeated", lauda.ErrUnsupported)
 			}
@@ -265,6 +261,12 @@ func (r *row) Remove() error {
 	}
 	if what != "" {
 		return fmt.Errorf("%w: cannot remove a row that holds %s", lauda.ErrUnsupported, what)
+	}
+	// One of several rows written once: the others keep what it shows.
+	if times > 1 {
+		r.node.SetAttr("table:number-rows-repeated", strconv.Itoa(times-1))
+		r.doc.core.Changed(r.part)
+		return nil
 	}
 
 	// Everything is checked before anything is changed.

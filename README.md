@@ -369,7 +369,7 @@ for _, block := range body.Blocks() {
 | Method | Of | What it does |
 |---|---|---|
 | `Remove()` | paragraph, table | takes it out |
-| `Before()`, `After()` | paragraph, table | a `Container` that writes at that place, in order |
+| `Before()`, `After()` | paragraph, table | a `Container` that writes at that place, in order and in the same section |
 | `Replace(old, new)` | paragraph | changes text, keeping the formatting of where each match starts |
 | `SetText(text, style)` | paragraph | new content, with the formatting of the old one |
 | `SetStyle(style)` | paragraph | style, alignment, spacing, indent |
@@ -387,6 +387,8 @@ for _, block := range body.Blocks() {
   to it makes `Save` return the same.
 - Word takes two tables with nothing between them for one, so in `.docx` an empty paragraph
   is put or kept there.
+- What goes `After` the last block of a section, or `Before` its first one, stays in that
+  section. The new block may then be the one that holds the section, so `Remove` refuses it.
 
 ### Rows of a table
 
@@ -483,6 +485,7 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
 ```
 
 - A style is found by its name or id; `doc.Styles()` lists them.
+- The built in headings are "Heading 1" to "Heading 9" in both formats.
 - `DefineStyle` with the name of an existing style replaces its whole definition. A style
   cannot be based on itself, directly or through its parents.
 - `SetDefaultText` is the base of the document: styles that set a font or size still win.
@@ -583,6 +586,8 @@ The code is the same; a few results are not, because the formats work differentl
 | `SetBlock` and block marks inside a list item | supported | `ErrUnsupported` |
 | A table added beside a list item | goes between the items | `Save` returns `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
+| Rows or cells that are alike, written once | not in the format | one `Row` or `Cell` stands for all: a change shows in each, `Document.Text` shows it once and `Row.Remove` takes one away |
+| A paragraph of more than 1,048,576 spaces | — | `Document.Text` and `Replace` return `ErrTooLarge`; `Paragraph.Text` returns `""` |
 
 ## 🔧 How it works
 

@@ -106,13 +106,15 @@ var _ lauda.Container = (*container)(nil)
 func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Writing(c.parent)
 	// A paragraph found by Blocks may have been written in since.
+	var ending *xmltree.Node // the end of a section it was keeping
 	if c.holding() {
+		ending = sectionOf(c.placeholder)
 		c.placeholder.Remove()
 		c.doc.core.Removed(c.placeholder) // writing to it now is an error
 	}
 	c.placeholder = nil
 	if c.anchor != nil {
-		c.insert(block)
+		c.insert(block, ending)
 		return
 	}
 	// Looked up every time: a new section changes which element is the last.

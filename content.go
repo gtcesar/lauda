@@ -212,8 +212,8 @@ type Block interface {
 	// it: a picture, a note, a comment, a tracked change, a page break typed in
 	// the text, the end of a section or half of a field or bookmark.
 	Remove() error
-	// Before returns a Container that writes right before the block. It lists
-	// nothing with Blocks.
+	// Before returns a Container that writes right before the block, in the
+	// same section. It lists nothing with Blocks.
 	Before() (Container, error)
 	// After is like Before, right after the block. What is added one call after
 	// the other keeps that order.
@@ -280,6 +280,7 @@ type Paragraph interface {
 	// would expand past the limit Document.Text reports with ErrTooLarge.
 	Text() string
 	// Style returns the name of the paragraph style, or "" for the default one.
+	// The built in headings are "Heading 1" to "Heading 9" in both formats.
 	Style() string
 	// HeadingLevel returns 1 to 9 for a heading and 0 for anything else.
 	HeadingLevel() int
@@ -305,7 +306,9 @@ type Table interface {
 	// with the cells of the last one, empty and formatted like them: fill them
 	// through Cells.
 	AddRow(style ...RowStyle) Row
-	// Rows lists the rows of the table, header rows included.
+	// Rows lists the rows of the table, header rows included. A .odt may write
+	// rows that are alike only once: one Row then stands for all of them, and
+	// the same goes for Cells.
 	Rows() []Row
 }
 
@@ -324,6 +327,7 @@ type Row interface {
 	// A merged cell that starts in the row moves down with its content. It
 	// returns ErrUnsupported, changing nothing, for what Block.Remove refuses,
 	// and when the cell that moves down would cover content of the row below.
+	// Of a Row that stands for several, one of them is removed.
 	Remove() error
 }
 

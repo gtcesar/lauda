@@ -115,7 +115,7 @@ func (p *paragraph) Style() string {
 	if err != nil || found == nil {
 		return id
 	}
-	return found.Name
+	return shownName(*found)
 }
 
 // HeadingLevel returns the outline level, from the paragraph or its style.

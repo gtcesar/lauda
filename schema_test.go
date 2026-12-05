@@ -57,6 +57,7 @@ func everything(t *testing.T, doc lauda.Editor) {
 	body.AddTable().AddRow().AddCell(lauda.Cm(4)).AddText("${value} ${value}")
 	body.AddText("${/block}")
 	body.AddText("${place}")
+	end := body.AddText("end")
 	section, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 	if err != nil {
 		t.Fatal(err)
@@ -66,7 +67,10 @@ func everything(t *testing.T, doc lauda.Editor) {
 		t.Fatal(err)
 	}
 	header.AddText("header")
-	body.AddText("last")
+	last := body.AddText("last")
+	// Beside the blocks where one section ends and the next one starts.
+	oneCell(after(t, end), "after")
+	before(t, last).AddText("before")
 
 	if _, err := doc.RepeatBlock("block", 2, func(i int, item lauda.Fragment) error {
 		_, err := item.SetInline("value", func(p lauda.Paragraph) { p.AddText("v").AddComment("Ana").AddText("c") })
