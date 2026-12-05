@@ -250,3 +250,19 @@ func ExampleTable_rows() {
 	// Load test
 	// approved
 }
+
+func ExampleTextStyle() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	p := body.AddText("H")
+	p.AddText("2", lauda.TextStyle{Position: lauda.Subscript})
+	p.AddText("O", lauda.TextStyle{Background: "FFFF00"})
+	fmt.Println(p.Text())
+	// Output: H2O
+}

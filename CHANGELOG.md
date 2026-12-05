@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TextStyle` has `Background`, `Position` (superscript and subscript), `Caps` and
+  `SmallCaps`. `.docx` and `.odt`.
+
 ## 0.17.0 — 2026-12-05
 
 ### Added

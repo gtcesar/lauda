@@ -304,6 +304,11 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 	style.Style = ""
 	for _, property := range b.textProps(style).Children() {
 		name := property.Name().Local
+		for _, rival := range rivals[name] {
+			if old := childNamed(props, rival); old != nil {
+				old.Remove()
+			}
+		}
 		if old := childNamed(props, name); old != nil {
 			old.ReplaceWith(property)
 			continue

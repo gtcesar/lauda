@@ -274,6 +274,26 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 			props.SetAttr("fo:color", color)
 		}
 	}
+	if s.Background != "" {
+		if color, ok := b.color(s.Background); ok {
+			props.SetAttr("fo:background-color", color)
+		}
+	}
+	// Raised or lowered, at the size editors use by default.
+	switch s.Position {
+	case lauda.Superscript:
+		props.SetAttr("style:text-position", "super 58%")
+	case lauda.Subscript:
+		props.SetAttr("style:text-position", "sub 58%")
+	}
+	// LibreOffice keeps both as one setting: writing the other one as "none"
+	// would undo this one.
+	if s.Caps {
+		props.SetAttr("fo:text-transform", "uppercase")
+	}
+	if s.SmallCaps {
+		props.SetAttr("fo:font-variant", "small-caps")
+	}
 	return props
 }
 

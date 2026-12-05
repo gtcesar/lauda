@@ -66,10 +66,18 @@ func CheckText(style lauda.TextStyle) error {
 	if !(style.Size >= 0 && style.Size <= maxSize) {
 		return fmt.Errorf("%w: font size %v", lauda.ErrInvalidStyle, style.Size)
 	}
-	if style.Color != "" {
-		if _, err := Color(style.Color); err != nil {
-			return err
+	for _, color := range []string{style.Color, style.Background} {
+		if color != "" {
+			if _, err := Color(color); err != nil {
+				return err
+			}
 		}
+	}
+	if style.Position < lauda.PositionDefault || style.Position > lauda.Subscript {
+		return fmt.Errorf("%w: text position %d", lauda.ErrInvalidStyle, style.Position)
+	}
+	if style.Caps && style.SmallCaps {
+		return fmt.Errorf("%w: caps and small caps together", lauda.ErrInvalidStyle)
 	}
 	return nil
 }

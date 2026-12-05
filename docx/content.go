@@ -231,6 +231,12 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 		props.Append(b.el("i"))
 		props.Append(b.el("iCs"))
 	}
+	if s.Caps {
+		props.Append(b.el("caps"))
+	}
+	if s.SmallCaps {
+		props.Append(b.el("smallCaps"))
+	}
 	if s.Strike {
 		props.Append(b.el("strike"))
 	}
@@ -246,6 +252,18 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	}
 	if s.Underline {
 		props.Append(b.el("u", "val", "single"))
+	}
+	// Shading takes any colour; the highlighter of Word has only sixteen.
+	if s.Background != "" {
+		if color, ok := b.color(s.Background); ok {
+			props.Append(b.el("shd", "val", "clear", "color", "auto", "fill", color))
+		}
+	}
+	switch s.Position {
+	case lauda.Superscript:
+		props.Append(b.el("vertAlign", "val", "superscript"))
+	case lauda.Subscript:
+		props.Append(b.el("vertAlign", "val", "subscript"))
 	}
 	return props
 }

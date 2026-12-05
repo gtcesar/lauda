@@ -233,6 +233,19 @@ A table needs at least one row, and each row a cell or a place taken by a merged
 above: `Save` returns `ErrInvalidStyle` until it does. Merged cells that overlap, and
 negative sizes or spaces, are refused with the same error.
 
+### Formatting text
+
+`lauda.TextStyle` has the font, size and colour, bold, italic, underline, strike, and:
+
+```go
+p := body.AddText("Area: 20 m")
+p.AddText("2", lauda.TextStyle{Position: lauda.Superscript}) // or lauda.Subscript
+p.AddText(" overdue", lauda.TextStyle{Background: "FFFF00"}) // colour behind the text
+p.AddText(" total", lauda.TextStyle{SmallCaps: true})        // or Caps
+```
+
+A style only says what it turns on: it cannot switch off what a named style already sets.
+
 ## 🔎 Walk through a document
 
 `Blocks()` lists the paragraphs and tables of the body, a cell, a header or a footer, in
@@ -568,8 +581,9 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Editing**: insert a row between others, insert and remove columns, read and change
   the formatting of each stretch of text (walking through a document, changing its
   paragraphs, tables and rows, and its properties are done)
-- [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,
-  table styles, custom numbering, columns, watermarks
+- [ ] **Formatting**: paragraph indents, line spacing, tab stops, borders and background;
+  borders and margins of cells; then table styles, custom numbering, columns, watermarks
+  (superscript, subscript, small caps and the background of text are done)
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations
 - [ ] **Forms and review**: check boxes and picture controls, creating controls, recording
   tracked changes, replies to comments, document protection

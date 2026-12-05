@@ -68,6 +68,15 @@ const (
 // The zero value of every style field means "leave as the document says", so a
 // style only needs the fields that matter.
 
+// TextPosition raises or lowers text in relation to the line.
+type TextPosition int
+
+const (
+	PositionDefault TextPosition = iota
+	Superscript                  // raised and smaller, as in m²
+	Subscript                    // lowered and smaller, as in H₂O
+)
+
 // TextStyle formats a run of text.
 type TextStyle struct {
 	Style     string // name of a character style of the document
@@ -78,6 +87,13 @@ type TextStyle struct {
 	Italic    bool
 	Underline bool
 	Strike    bool
+	// Background is the colour behind the text, RRGGBB.
+	Background string
+	Position   TextPosition
+	// Caps shows every letter as a capital; SmallCaps shows the small letters
+	// as smaller capitals. The text itself does not change. Only one of them.
+	Caps      bool
+	SmallCaps bool
 }
 
 // ParagraphStyle formats a whole paragraph.

@@ -241,6 +241,13 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 	}
 	props := b.child(base, "style:text-properties", []string{"paragraph-properties", "text-properties"})
 	style.Style = ""
+	// The two kinds of capitals are one setting: the last one asked wins.
+	if style.Caps {
+		props.RemoveAttr("fo:font-variant")
+	}
+	if style.SmallCaps {
+		props.RemoveAttr("fo:text-transform")
+	}
 	for _, a := range b.textProps(style).Attrs() {
 		props.SetAttr(a.Name.String(), a.Value)
 	}

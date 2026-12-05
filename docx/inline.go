@@ -144,6 +144,12 @@ func (in inliner) inherit(base *xmltree.Node, content []*xmltree.Node) error {
 	return nil
 }
 
+// Properties that would hide, or contradict, the one set.
+var rivals = map[string][]string{
+	"caps": {"smallCaps"}, "smallCaps": {"caps"},
+	"shd": {"highlight"}, // the highlighter covers the shading
+}
+
 // merge gives a run the properties of base that it does not set itself.
 func (in inliner) merge(base, run *xmltree.Node) error {
 	own := childNamed(run, "rPr")
@@ -174,6 +180,13 @@ func (in inliner) merge(base, run *xmltree.Node) error {
 		styled["rStyle"] = true
 	}
 	add(base, styled)
+	if own != nil {
+		for _, child := range own.Children() {
+			for _, rival := range rivals[word(child)] {
+				delete(set, rival)
+			}
+		}
+	}
 	add(own, nil)
 
 	merged := xmltree.NewElement(base.Name().String())
