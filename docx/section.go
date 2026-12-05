@@ -53,7 +53,7 @@ func (d *Document) mainBody() (*builder, *xmltree.Node, *xmltree.Node, error) {
 	if last == nil {
 		last = b.el("sectPr")
 		body.Append(last)
-		d.Changed(d.mainPart)
+		d.core.Changed(d.mainPart)
 	}
 	return b, body, last, nil
 }
@@ -129,7 +129,7 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 		properties.Append(last)
 	}
 	body.Append(next)
-	d.Changed(d.mainPart)
+	d.core.Changed(d.mainPart)
 
 	s := &section{doc: d, node: next}
 	if len(style) > 0 {
@@ -163,11 +163,11 @@ func number(node *xmltree.Node, attribute string) int {
 func (s *section) SetPage(style lauda.PageStyle) {
 	b, _, err := s.doc.builder(s.doc.mainPart)
 	if err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	if err := document.CheckPage(style); err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	set := func(node *xmltree.Node, name string, value int) {
@@ -229,5 +229,5 @@ func (s *section) SetPage(style lauda.PageStyle) {
 	if style.FirstNumber > 0 {
 		set(s.property(b, "pgNumType"), "start", style.FirstNumber)
 	}
-	s.doc.Changed(s.doc.mainPart)
+	s.doc.core.Changed(s.doc.mainPart)
 }

@@ -39,7 +39,7 @@ func (d *Document) ensureStyle(style lauda.NamedStyle) (string, error) {
 func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda.Paragraph {
 	anchor, address, err := document.Link(target)
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p.AddText(text, style...)
 	}
 	s := first(style)
@@ -49,7 +49,7 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 			Text: lauda.TextStyle{Color: "0563C1", Underline: true},
 		})
 		if err != nil {
-			p.doc.Fail(err)
+			p.doc.core.Fail(err)
 			return p
 		}
 		s.Style = id
@@ -59,9 +59,9 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 		link.SetAttr(p.prefix+"anchor", anchor)
 	} else {
 		// External addresses are kept in the relationships of the part.
-		id, err := p.doc.Package.AddExternalRelationship(p.part, relationships+"/hyperlink", address)
+		id, err := p.doc.core.Package.AddExternalRelationship(p.part, relationships+"/hyperlink", address)
 		if err != nil {
-			p.doc.Fail(err)
+			p.doc.core.Fail(err)
 			return p
 		}
 		link.SetAttr("xmlns:r", relationships)
@@ -71,7 +71,7 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 	inside := &paragraph{builder: p.builder, node: link}
 	inside.AddText(text, s)
 	p.node.Append(link)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }
 
@@ -94,7 +94,7 @@ func (d *Document) readBookmarks() error {
 	}
 	d.bookmarks = map[string]bool{}
 	for _, name := range stories {
-		tree, err := d.Tree(name)
+		tree, err := d.core.Tree(name)
 		if err != nil {
 			return err
 		}
@@ -134,11 +134,11 @@ func (p *paragraph) AddBookmark(name string) lauda.Paragraph {
 		start, end, err = p.bookmark(name)
 	}
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p
 	}
 	p.node.Append(start, end)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }
 
@@ -171,7 +171,7 @@ func (d *Document) notes(kind, contentType string) (*builder, *xmltree.Node, err
 			note.Append(p)
 			root.Append(note)
 		}
-		d.Changed(part)
+		d.core.Changed(part)
 	}
 	return b, root, nil
 }
@@ -208,7 +208,7 @@ func (d *Document) noteStyles(kind string) (text, reference string, err error) {
 	props := b.el("rPr")
 	props.Append(b.el("vertAlign", "val", "superscript"))
 	found.node.Append(props)
-	d.Changed(part)
+	d.core.Changed(part)
 	return text, reference, nil
 }
 
@@ -218,17 +218,17 @@ func (p *paragraph) note(kind, contentType string) lauda.Paragraph {
 	detached := &paragraph{builder: p.builder, node: p.el("p")}
 	d := p.doc
 	if p.part != d.mainPart {
-		d.Fail(fmt.Errorf("%w: note outside the body", lauda.ErrUnsupported))
+		d.core.Fail(fmt.Errorf("%w: note outside the body", lauda.ErrUnsupported))
 		return detached
 	}
 	textStyle, referenceStyle, err := d.noteStyles(kind)
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return detached
 	}
 	b, root, err := d.notes(kind, contentType)
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return detached
 	}
 	id := 1
@@ -253,9 +253,9 @@ func (p *paragraph) note(kind, contentType string) lauda.Paragraph {
 	content.Append(properties, reference(b, b.el(kind+"Ref")), space)
 	note.Append(content)
 	root.Append(note)
-	d.Changed(b.part)
+	d.core.Changed(b.part)
 
 	p.node.Append(reference(p.builder, p.el(kind+"Reference", "id", strconv.Itoa(id))))
-	d.Changed(p.part)
+	d.core.Changed(p.part)
 	return &paragraph{builder: b, node: content}
 }

@@ -34,7 +34,7 @@ func (d *Document) Body() (lauda.Container, error) {
 // SetBlock replaces each paragraph whose whole text is ${name} with whatever
 // build adds. It returns how many places were replaced.
 func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, error) {
-	marks, err := d.Alone(name)
+	marks, err := d.core.Alone(name)
 	if err != nil {
 		return 0, err
 	}
@@ -60,7 +60,7 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 			build(&container{builder: b, parent: parent, before: mark.Node})
 			mark.Node.Remove()
 		}
-		d.Changed(mark.Part)
+		d.core.Changed(mark.Part)
 	}
 	return len(marks), nil
 }

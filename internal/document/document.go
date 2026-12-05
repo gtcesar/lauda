@@ -1,6 +1,6 @@
-// Package document has the behaviour .docx and .odt share. Each format embeds
-// Base in its own type and receives these methods: it is how Go does what a
-// trait would do in other languages.
+// Package document has the behaviour .docx and .odt share. Each format keeps a
+// Base in its own type and receives the methods listed in Public: it is how Go
+// does what a trait would do in other languages.
 package document
 
 import (
@@ -117,12 +117,12 @@ func (b *Base) flush() error {
 func (b *Base) Use(dialect Dialect) { b.dialect = dialect }
 
 // New opens the package. The format package checks its content afterwards.
-func New(data []byte, format lauda.Format, config lauda.Config) (Base, error) {
+func New(data []byte, format lauda.Format, config lauda.Config) (*Base, error) {
 	p, err := pack.Open(data, config.Limits)
 	if err != nil {
-		return Base{}, err
+		return nil, err
 	}
-	return Base{Package: p, format: format}, nil
+	return &Base{Package: p, format: format}, nil
 }
 
 // Format tells which format the document is in.

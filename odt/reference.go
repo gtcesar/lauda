@@ -35,7 +35,7 @@ func (d *Document) ensureStyle(style lauda.NamedStyle) (string, error) {
 func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda.Paragraph {
 	anchor, address, err := document.Link(target)
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p.AddText(text, style...)
 	}
 	if anchor != "" {
@@ -49,7 +49,7 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 			Text: lauda.TextStyle{Color: "0563C1", Underline: true},
 		})
 		if err != nil {
-			p.doc.Fail(err)
+			p.doc.core.Fail(err)
 			return p
 		}
 		link.SetAttr("text:style-name", name)
@@ -68,7 +68,7 @@ func (d *Document) readBookmarks() error {
 	}
 	d.bookmarks = map[string]bool{}
 	for _, part := range stories {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return err
 		}
@@ -93,12 +93,12 @@ func (p *paragraph) AddBookmark(name string) lauda.Paragraph {
 		err = fmt.Errorf("%w: bookmark %q already exists", lauda.ErrInvalidReference, name)
 	}
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p
 	}
 	p.doc.bookmarks[name] = true
 	p.node.Append(p.el("text:bookmark", "text:name", name))
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }
 
@@ -117,12 +117,12 @@ func (p *paragraph) note(class, prefix, styleName string) lauda.Paragraph {
 		inNote = inNote || textName(node) == "note" || node.Is("office:annotation")
 	}
 	if p.part != contentName || inNote {
-		p.doc.Fail(fmt.Errorf("%w: note outside the body", lauda.ErrUnsupported))
+		p.doc.core.Fail(fmt.Errorf("%w: note outside the body", lauda.ErrUnsupported))
 		return detached
 	}
 	style, err := p.doc.ensureStyle(lauda.NamedStyle{Name: styleName, Text: lauda.TextStyle{Size: 9}})
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return detached
 	}
 
@@ -150,7 +150,7 @@ func (p *paragraph) note(class, prefix, styleName string) lauda.Paragraph {
 	body.Append(content)
 	note.Append(citation, body)
 	p.node.Append(note)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	// A space apart from the number, as in .docx.
 	added := &paragraph{builder: p.builder, node: content}
 	added.AddText(" ")

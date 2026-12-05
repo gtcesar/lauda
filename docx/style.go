@@ -53,7 +53,7 @@ func (d *Document) linkedPart(name, contentType string, create bool) (string, er
 	if err != nil {
 		return "", err
 	}
-	_, err = d.Package.AddRelationship(d.mainPart, relationships+"/"+name, relative(d.mainPart, part))
+	_, err = d.core.Package.AddRelationship(d.mainPart, relationships+"/"+name, relative(d.mainPart, part))
 	return part, err
 }
 
@@ -63,7 +63,7 @@ func (d *Document) styleList() ([]styleEntry, error) {
 	if err != nil || part == "" {
 		return nil, err
 	}
-	tree, err := d.Tree(part)
+	tree, err := d.core.Tree(part)
 	if err != nil {
 		return nil, err
 	}
@@ -125,7 +125,7 @@ func (b *builder) styleRef(name string, character bool) (string, bool) {
 		err = fmt.Errorf("%w: %q", lauda.ErrUnknownStyle, name)
 	}
 	if err != nil {
-		b.doc.Fail(err)
+		b.doc.core.Fail(err)
 		return "", false
 	}
 	return s.ID, true
@@ -239,7 +239,7 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	} else {
 		root.Append(node)
 	}
-	d.Changed(part)
+	d.core.Changed(part)
 	return nil
 }
 
@@ -291,7 +291,7 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 		}
 		document.InsertAfterAny(props, property, textOrder[:slices.Index(textOrder, name)])
 	}
-	d.Changed(part)
+	d.core.Changed(part)
 	return nil
 }
 
@@ -301,7 +301,7 @@ var headingSizes = [9]float64{16, 14, 13, 12, 11, 11, 11, 11, 11}
 // AddHeading appends a title.
 func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 	if level < 1 || level > 9 {
-		c.doc.Fail(fmt.Errorf("%w: heading of level %d", lauda.ErrInvalidStyle, level))
+		c.doc.core.Fail(fmt.Errorf("%w: heading of level %d", lauda.ErrInvalidStyle, level))
 		return c.AddText(text)
 	}
 	// "heading 1" is the built in name Word recognises in any language.
@@ -316,7 +316,7 @@ func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 		})
 	}
 	if err != nil {
-		c.doc.Fail(err)
+		c.doc.core.Fail(err)
 		return c.AddText(text)
 	}
 	return c.AddParagraph(lauda.ParagraphStyle{Style: name}).AddText(text)

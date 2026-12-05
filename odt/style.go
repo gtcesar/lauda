@@ -21,10 +21,10 @@ type styleEntry struct {
 }
 
 func (d *Document) styleList() ([]styleEntry, error) {
-	if !d.Package.Has(stylesName) {
+	if !d.core.Package.Has(stylesName) {
 		return nil, nil
 	}
-	tree, err := d.Tree(stylesName)
+	tree, err := d.core.Tree(stylesName)
 	if err != nil {
 		return nil, err
 	}
@@ -80,7 +80,7 @@ func (b *builder) mustStyle(name string, character bool) *styleEntry {
 		err = fmt.Errorf("%w: %q", lauda.ErrUnknownStyle, name)
 	}
 	if err != nil {
-		b.doc.Fail(err)
+		b.doc.core.Fail(err)
 		return nil
 	}
 	return s
@@ -200,7 +200,7 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	} else {
 		styles.Append(node)
 	}
-	d.Changed(stylesName)
+	d.core.Changed(stylesName)
 	return nil
 }
 
@@ -232,7 +232,7 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 			props.RemoveAttr(name)
 		}
 	}
-	d.Changed(stylesName)
+	d.core.Changed(stylesName)
 	return nil
 }
 
@@ -242,7 +242,7 @@ var headingSizes = [9]float64{16, 14, 13, 12, 11, 11, 11, 11, 11}
 // AddHeading appends a title.
 func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 	if level < 1 || level > 9 {
-		c.doc.Fail(fmt.Errorf("%w: heading of level %d", lauda.ErrInvalidStyle, level))
+		c.doc.core.Fail(fmt.Errorf("%w: heading of level %d", lauda.ErrInvalidStyle, level))
 		return c.AddText(text)
 	}
 	name := "Heading " + strconv.Itoa(level)
@@ -256,7 +256,7 @@ func (c *container) AddHeading(level int, text string) lauda.Paragraph {
 		})
 	}
 	if err != nil {
-		c.doc.Fail(err)
+		c.doc.core.Fail(err)
 		return c.AddText(text)
 	}
 	p := c.paragraphElement(lauda.ParagraphStyle{Style: name}, level)

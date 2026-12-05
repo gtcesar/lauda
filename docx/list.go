@@ -37,14 +37,14 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	c := l.container
 	depth := first(level)
 	if depth < 0 || depth > 8 {
-		c.doc.Fail(fmt.Errorf("%w: list level %d", lauda.ErrInvalidStyle, depth))
+		c.doc.core.Fail(fmt.Errorf("%w: list level %d", lauda.ErrInvalidStyle, depth))
 		depth = 0
 	}
 	item := c.AddParagraph().(*paragraph)
 	if l.number == "" {
 		number, err := c.doc.newNumbering(l.style)
 		if err != nil {
-			c.doc.Fail(err)
+			c.doc.core.Fail(err)
 			return item
 		}
 		l.number = number
@@ -92,7 +92,7 @@ func (d *Document) newNumbering(style lauda.ListStyle) (string, error) {
 	// The schema wants every w:abstractNum before the first w:num.
 	document.InsertAfterAny(root, abstract, []string{"numPicBullet", "abstractNum"})
 	document.InsertAfterAny(root, num, []string{"numPicBullet", "abstractNum", "num"})
-	d.Changed(part)
+	d.core.Changed(part)
 	return strconv.Itoa(numberID), nil
 }
 

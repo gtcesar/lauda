@@ -33,7 +33,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 	if _, _, err := d.builder(d.mainPart); err != nil {
 		return 0, err
 	}
-	return d.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
 		b, _, err := d.builder(part)
 		if err != nil {
 			return err
@@ -70,7 +70,7 @@ func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Pictur
 
 // textWidth is the page width without the side margins, from the last section.
 func (d *Document) textWidth() lauda.Length {
-	tree, err := d.Tree(d.mainPart)
+	tree, err := d.core.Tree(d.mainPart)
 	if err != nil {
 		return defaultTextWidth
 	}
@@ -96,17 +96,17 @@ func (d *Document) store(source string, picture document.Picture) (id, name stri
 	name = d.media[sum]
 	if name == "" {
 		used := map[string]bool{}
-		for _, existing := range d.Package.Names() {
+		for _, existing := range d.core.Package.Names() {
 			used[strings.ToLower(existing)] = true
 		}
 		folder := path.Join(path.Dir(d.mainPart), "media")
 		for n := 1; name == "" || used[strings.ToLower(name)]; n++ {
 			name = fmt.Sprintf("%s/image%d.%s", folder, n, picture.Extension)
 		}
-		if err := d.Package.Set(name, picture.Data); err != nil {
+		if err := d.core.Package.Set(name, picture.Data); err != nil {
 			return "", "", err
 		}
-		if err := d.Package.AddDefaultType(picture.Extension, picture.ContentType); err != nil {
+		if err := d.core.Package.AddDefaultType(picture.Extension, picture.ContentType); err != nil {
 			return "", "", err
 		}
 		if d.media == nil {
@@ -114,7 +114,7 @@ func (d *Document) store(source string, picture document.Picture) (id, name stri
 		}
 		d.media[sum] = name
 	}
-	id, err = d.Package.AddRelationship(source, imageRelationship, relative(source, name))
+	id, err = d.core.Package.AddRelationship(source, imageRelationship, relative(source, name))
 	return id, name, err
 }
 
@@ -126,7 +126,7 @@ func (d *Document) nextDrawingID() (int, error) {
 			return 0, err
 		}
 		for _, name := range stories {
-			tree, err := d.Tree(name)
+			tree, err := d.core.Tree(name)
 			if err != nil {
 				return 0, err
 			}
@@ -187,17 +187,17 @@ func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
 	picture, size, err := p.doc.picture(data, first(style))
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p
 	}
 	drawing, err := p.drawing(picture, size)
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 		return p
 	}
 	run := p.el("r")
 	run.Append(drawing)
 	p.node.Append(run)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }

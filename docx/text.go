@@ -49,7 +49,7 @@ func (d dialect) Stories() ([]string, error) {
 		}
 		for _, r := range rels {
 			name := resolve(d.doc.mainPart, r)
-			if strings.HasSuffix(r.Type, kind) && d.doc.Package.Has(name) && !seen[name] {
+			if strings.HasSuffix(r.Type, kind) && d.doc.core.Package.Has(name) && !seen[name] {
 				seen[name] = true
 				stories = append(stories, name)
 			}

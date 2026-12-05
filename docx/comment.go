@@ -23,7 +23,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 	detached := &paragraph{builder: p.builder, node: p.el("p")}
 	d := p.doc
 	if p.part != d.mainPart {
-		d.Fail(fmt.Errorf("%w: comment outside the body", lauda.ErrUnsupported))
+		d.core.Fail(fmt.Errorf("%w: comment outside the body", lauda.ErrUnsupported))
 		return detached
 	}
 	textStyle, err := d.ensureStyle(lauda.NamedStyle{Name: "annotation text", Text: lauda.TextStyle{Size: 10}})
@@ -42,7 +42,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 		b, root, err = d.builder(part)
 	}
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return detached
 	}
 
@@ -66,7 +66,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 	content.Append(props, styled(b, b.el("annotationRef")))
 	comment.Append(content)
 	root.Append(comment)
-	d.Changed(part)
+	d.core.Changed(part)
 
 	start := p.el("commentRangeStart", "id", id)
 	if properties := childNamed(p.node, "pPr"); properties != nil {
@@ -75,7 +75,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 		p.node.Prepend(start)
 	}
 	p.node.Append(p.el("commentRangeEnd", "id", id), styled(p.builder, p.el("commentReference", "id", id)))
-	d.Changed(p.part)
+	d.core.Changed(p.part)
 	return &paragraph{builder: b, node: content}
 }
 
@@ -85,7 +85,7 @@ func (d *Document) commentNodes() (string, []*xmltree.Node, error) {
 	if err != nil || part == "" {
 		return "", nil, err
 	}
-	tree, err := d.Tree(part)
+	tree, err := d.core.Tree(part)
 	if err != nil {
 		return "", nil, err
 	}
@@ -109,7 +109,7 @@ func (d *Document) Comments() ([]lauda.Comment, error) {
 		var lines []string
 		node.Walk(func(child *xmltree.Node) bool {
 			if word(child) == "p" {
-				lines = append(lines, d.PlainText(child))
+				lines = append(lines, d.core.PlainText(child))
 			}
 			return true
 		})
@@ -136,7 +136,7 @@ func (d *Document) RemoveComments() (int, error) {
 		if name == part {
 			continue
 		}
-		tree, err := d.Tree(name)
+		tree, err := d.core.Tree(name)
 		if err != nil {
 			return 0, err
 		}
@@ -149,14 +149,14 @@ func (d *Document) RemoveComments() (int, error) {
 		})
 		for _, mark := range marks {
 			removeReference(mark)
-			d.Changed(name)
+			d.core.Changed(name)
 		}
 	}
 	for _, node := range nodes {
 		node.Remove()
 	}
 	if len(nodes) > 0 {
-		d.Changed(part)
+		d.core.Changed(part)
 	}
 	// Newer versions of Word keep extra data about each comment in other parts.
 	rels, err := d.Relationships(d.mainPart)
@@ -166,16 +166,16 @@ func (d *Document) RemoveComments() (int, error) {
 	for _, r := range rels {
 		for _, kind := range []string{"/commentsExtended", "/commentsIds", "/commentsExtensible"} {
 			name := resolve(d.mainPart, r)
-			if !strings.HasSuffix(r.Type, kind) || !d.Package.Has(name) {
+			if !strings.HasSuffix(r.Type, kind) || !d.core.Package.Has(name) {
 				continue
 			}
-			tree, err := d.Tree(name)
+			tree, err := d.core.Tree(name)
 			if err != nil {
 				return 0, err
 			}
 			for _, child := range tree.Root().Children() {
 				child.Remove()
-				d.Changed(name)
+				d.core.Changed(name)
 			}
 		}
 	}

@@ -25,7 +25,7 @@ type builder struct {
 }
 
 func (d *Document) builder(part string) (*builder, *xmltree.Node, error) {
-	tree, err := d.Tree(part)
+	tree, err := d.core.Tree(part)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -51,7 +51,7 @@ func (b *builder) el(name string, attrs ...string) *xmltree.Node {
 func (b *builder) color(value string) (string, bool) {
 	hex, err := document.Color(value)
 	if err != nil {
-		b.doc.Fail(err)
+		b.doc.core.Fail(err)
 		return "", false
 	}
 	return hex, true
@@ -111,7 +111,7 @@ func (c *container) add(block *xmltree.Node) {
 		c.placeholder = c.el("p")
 		c.parent.Append(c.placeholder)
 	}
-	c.doc.Changed(c.part)
+	c.doc.core.Changed(c.part)
 }
 
 // AddParagraph appends an empty paragraph.
@@ -222,7 +222,7 @@ func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragra
 	p.node.Append(run)
 	// The same code that fills marks turns "\n" and "\t" into w:br and w:tab.
 	dialect{p.doc}.Write(content, text)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }
 
@@ -254,6 +254,6 @@ func (p *paragraph) field(instruction string, s lauda.TextStyle) lauda.Paragraph
 	result.Append(xmltree.NewText("1")) // replaced by the editor
 	add(result)
 	add(p.el("fldChar", "fldCharType", "end"))
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }

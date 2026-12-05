@@ -35,7 +35,7 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	c := l.container
 	depth := document.First(level)
 	if depth < 0 || depth > 8 {
-		c.doc.Fail(fmt.Errorf("%w: list level %d", lauda.ErrInvalidStyle, depth))
+		c.doc.core.Fail(fmt.Errorf("%w: list level %d", lauda.ErrInvalidStyle, depth))
 		depth = 0
 	}
 	if l.name == "" {
@@ -69,7 +69,7 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	item, p := c.el("text:list-item"), c.el("text:p")
 	item.Append(p)
 	current.Append(item)
-	c.doc.Changed(c.part)
+	c.doc.core.Changed(c.part)
 	return &paragraph{builder: c.builder, node: p}
 }
 
@@ -91,7 +91,7 @@ func lastChild(node *xmltree.Node, name string) *xmltree.Node {
 func (l *list) newStyle() {
 	c := l.container
 	if l.style.Start < 0 || (l.style.Kind != lauda.Bullets && l.style.Kind != lauda.Numbers) {
-		c.doc.Fail(fmt.Errorf("%w: list", lauda.ErrInvalidStyle))
+		c.doc.core.Fail(fmt.Errorf("%w: list", lauda.ErrInvalidStyle))
 	}
 	l.name = c.doc.newName("LList")
 	style := c.el("text:list-style", "style:name", l.name)
@@ -116,5 +116,5 @@ func (l *list) newStyle() {
 		style.Append(level)
 	}
 	c.automatic().Append(style)
-	c.doc.Changed(c.part)
+	c.doc.core.Changed(c.part)
 }

@@ -22,7 +22,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 		inside = inside || textName(node) == "note" || node.Is("office:annotation")
 	}
 	if p.part != contentName || inside {
-		p.doc.Fail(fmt.Errorf("%w: comment outside the body", lauda.ErrUnsupported))
+		p.doc.core.Fail(fmt.Errorf("%w: comment outside the body", lauda.ErrUnsupported))
 		return detached
 	}
 	name := p.doc.newName("LComment")
@@ -33,7 +33,7 @@ func (p *paragraph) AddComment(author string) lauda.Paragraph {
 	annotation.Append(creator, date, content)
 	p.node.Prepend(annotation)
 	p.node.Append(p.el("office:annotation-end", "office:name", name))
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return &paragraph{builder: p.builder, node: content}
 }
 
@@ -52,7 +52,7 @@ func (d *Document) find(match func(*xmltree.Node) bool) (found []*xmltree.Node, 
 		return nil, nil, err
 	}
 	for _, part := range stories {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -83,7 +83,7 @@ func (d *Document) paragraphsText(node *xmltree.Node) string {
 	var lines []string
 	node.Walk(func(child *xmltree.Node) bool {
 		if (dialect{d}).IsParagraph(child) {
-			lines = append(lines, d.PlainText(child))
+			lines = append(lines, d.core.PlainText(child))
 			return false
 		}
 		return true
@@ -123,7 +123,7 @@ func (d *Document) RemoveComments() (int, error) {
 			count++
 		}
 		node.Remove()
-		d.Changed(parts[i])
+		d.core.Changed(parts[i])
 	}
 	return count, nil
 }

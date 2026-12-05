@@ -11,10 +11,12 @@ import (
 	"github.com/gtcesar/lauda/internal/pack"
 )
 
-// Document is an open .docx. The embedded Base provides Format, Parts, Part,
-// Save and SaveFile.
+// Document is an open .docx. It has every method of lauda.Editor, documented
+// there, besides the ones declared in this package.
 type Document struct {
-	document.Base
+	shared                // methods both formats have in common
+	core   *document.Base // the same value, with what only this package uses
+
 	mainPart string
 
 	media     map[[32]byte]string // images added so far, by their checksum
@@ -23,6 +25,9 @@ type Document struct {
 	bookmarks  map[string]bool // names of the bookmarks; nil before looking
 	bookmarkID int             // last id used by a bookmark
 }
+
+// shared is an alias so that the embedded field is private.
+type shared = document.Public
 
 // This line makes the compiler check that Document satisfies lauda.Document.
 var _ lauda.Document = (*Document)(nil)
@@ -102,8 +107,8 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if !mainContentTypes[strings.TrimSpace(contentType)] {
 		return nil, fmt.Errorf("%w: main document of type %q", lauda.ErrWrongFormat, contentType)
 	}
-	doc := &Document{Base: base, mainPart: mainPart}
-	doc.Use(dialect{doc})
+	doc := &Document{shared: base, core: base, mainPart: mainPart}
+	doc.core.Use(dialect{doc})
 	return doc, nil
 }
 
@@ -112,13 +117,13 @@ func (d *Document) MainPart() string { return d.mainPart }
 
 // ContentType returns the declared type of a part.
 func (d *Document) ContentType(part string) (string, error) {
-	return d.Package.ContentType(part)
+	return d.core.Package.ContentType(part)
 }
 
 // Relationships lists the links of a part. An empty name gives the links of
 // the package itself.
 func (d *Document) Relationships(part string) ([]Relationship, error) {
-	return d.Package.Relationships(part)
+	return d.core.Package.Relationships(part)
 }
 
 // resolve turns the target of a relationship into a part name.

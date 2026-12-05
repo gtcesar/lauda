@@ -76,7 +76,7 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 		t.body = true
 		t.node.Append(node)
 	}
-	t.doc.Changed(t.part)
+	t.doc.core.Changed(t.part)
 
 	r := &row{builder: t.builder, table: t, node: node, covered: map[int]span{}}
 	for column, s := range t.pending {
@@ -146,7 +146,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	r.table.growColumns(r.column+columns, columns, width)
 	r.column += columns
 	r.skipCovered()
-	r.doc.Changed(r.part)
+	r.doc.core.Changed(r.part)
 	return &container{builder: r.builder, parent: node, placeholder: placeholder}
 }
 

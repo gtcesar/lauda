@@ -12,10 +12,12 @@ import (
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
-// Document is an open .odt. The embedded Base provides Format, Parts, Part,
-// Save and SaveFile.
+// Document is an open .odt. It has every method of lauda.Editor, documented
+// there, besides the ones declared in this package.
 type Document struct {
-	document.Base
+	shared                // methods both formats have in common
+	core   *document.Base // the same value, with what only this package uses
+
 	mediaType string
 
 	names     map[string]bool         // names already taken by styles and objects
@@ -26,6 +28,9 @@ type Document struct {
 	distances map[string]lauda.Length // header distances asked before the header
 	bookmarks map[string]bool         // names of the bookmarks; nil before looking
 }
+
+// shared is an alias so that the embedded field is private.
+type shared = document.Public
 
 // This line makes the compiler check that Document satisfies lauda.Document.
 var _ lauda.Editor = (*Document)(nil)
@@ -101,8 +106,8 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if !base.Package.Has(contentPart) {
 		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, contentPart)
 	}
-	doc := &Document{Base: base, mediaType: mediaType}
-	doc.Use(dialect{doc})
+	doc := &Document{shared: base, core: base, mediaType: mediaType}
+	doc.core.Use(dialect{doc})
 	return doc, nil
 }
 
@@ -111,5 +116,5 @@ func (d *Document) MediaType() string { return d.mediaType }
 
 // Manifest lists the files declared by the package.
 func (d *Document) Manifest() ([]ManifestEntry, error) {
-	return d.Package.Manifest()
+	return d.core.Package.Manifest()
 }

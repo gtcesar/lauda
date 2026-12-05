@@ -46,17 +46,17 @@ type builder struct {
 }
 
 func (d *Document) builder(part string) (*builder, error) {
-	if part == stylesName && !d.Package.Has(stylesName) {
+	if part == stylesName && !d.core.Package.Has(stylesName) {
 		empty := `<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
 			`<office:document-styles xmlns:office="` + namespaces[0].uri + `" office:version="1.4"></office:document-styles>`
-		if err := d.Package.Set(stylesName, []byte(empty)); err != nil {
+		if err := d.core.Package.Set(stylesName, []byte(empty)); err != nil {
 			return nil, err
 		}
-		if err := d.Package.AddManifestEntry(stylesName, "text/xml"); err != nil {
+		if err := d.core.Package.AddManifestEntry(stylesName, "text/xml"); err != nil {
 			return nil, err
 		}
 	}
-	tree, err := d.Tree(part)
+	tree, err := d.core.Tree(part)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +66,7 @@ func (d *Document) builder(part string) (*builder, error) {
 		switch {
 		case !declared:
 			root.SetAttr("xmlns:"+ns.prefix, ns.uri)
-			d.Changed(part)
+			d.core.Changed(part)
 		case value != ns.uri:
 			return nil, fmt.Errorf("%w: prefix %q in %s", lauda.ErrUnsupported, ns.prefix, part)
 		}
@@ -103,7 +103,7 @@ func (b *builder) child(parent *xmltree.Node, name string, order []string) *xmlt
 	node := b.el(name)
 	local := xmltree.ParseName(name).Local
 	document.InsertAfterAny(parent, node, order[:slices.Index(order, local)+1])
-	b.doc.Changed(b.part)
+	b.doc.core.Changed(b.part)
 	return node
 }
 
@@ -116,7 +116,7 @@ func (d *Document) newName(prefix string) string {
 	if d.names == nil {
 		d.names = map[string]bool{}
 		for _, part := range []string{contentName, stylesName} {
-			tree, err := d.Tree(part)
+			tree, err := d.core.Tree(part)
 			if err != nil {
 				continue
 			}
@@ -167,7 +167,7 @@ func (b *builder) auto(family, parent string, properties []*xmltree.Node, attrs 
 	name := b.doc.newName(familyPrefixes[family])
 	style.SetAttr("style:name", name)
 	b.automatic().Append(style)
-	b.doc.Changed(b.part)
+	b.doc.core.Changed(b.part)
 	if b.doc.styles == nil {
 		b.doc.styles = map[string]string{}
 	}
@@ -185,7 +185,7 @@ func centimetres(l lauda.Length) string {
 func (b *builder) color(value string) (string, bool) {
 	hex, err := document.Color(value)
 	if err != nil {
-		b.doc.Fail(err)
+		b.doc.core.Fail(err)
 		return "", false
 	}
 	return "#" + hex, true
@@ -372,7 +372,7 @@ func (c *container) add(block *xmltree.Node) {
 		pending.Remove()
 		c.doc.pending = nil
 	}
-	c.doc.Changed(c.part)
+	c.doc.core.Changed(c.part)
 }
 
 // AddParagraph appends an empty paragraph.
@@ -414,7 +414,7 @@ func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragra
 	p.target(document.First(style)).Append(content)
 	// The same code that fills marks writes line breaks, tabs and spaces.
 	dialect{p.doc}.Write(content, text)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }
 
@@ -431,6 +431,6 @@ func (p *paragraph) AddPageCount(style ...lauda.TextStyle) lauda.Paragraph {
 func (p *paragraph) field(field *xmltree.Node, s lauda.TextStyle) lauda.Paragraph {
 	field.Append(xmltree.NewText("1")) // replaced by the editor
 	p.target(s).Append(field)
-	p.doc.Changed(p.part)
+	p.doc.core.Changed(p.part)
 	return p
 }

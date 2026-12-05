@@ -68,8 +68,8 @@ func (b *builder) breakOf(block *xmltree.Node) string {
 	attribute, _ := styleAttribute(block)
 	name, _ := block.Attr(attribute)
 	style := namedChild(childElement(b.root, "office:automatic-styles"), "style:style", name)
-	if style == nil && b.doc.Package.Has(stylesName) {
-		if tree, err := b.doc.Tree(stylesName); err == nil {
+	if style == nil && b.doc.core.Package.Has(stylesName) {
+		if tree, err := b.doc.core.Tree(stylesName); err == nil {
 			style = namedChild(childElement(tree.Root(), "office:styles"), "style:style", name)
 		}
 	}
@@ -102,7 +102,7 @@ func (b *builder) restyle(block *xmltree.Node, change func(style *xmltree.Node))
 	change(style)
 	b.automatic().Append(style)
 	block.SetAttr(attribute, fresh)
-	b.doc.Changed(b.part)
+	b.doc.core.Changed(b.part)
 }
 
 // styleProperties returns the properties element of a block style.
@@ -171,7 +171,7 @@ func (d *Document) firstMaster() (string, error) {
 	layout := d.newName("LLayout")
 	automatic.Append(b.el("style:page-layout", "style:name", layout))
 	masters.Append(b.el("style:master-page", "style:name", "Standard", "style:page-layout-name", layout))
-	d.Changed(stylesName)
+	d.core.Changed(stylesName)
 	return "Standard", nil
 }
 
@@ -229,7 +229,7 @@ func (s *section) layout() (b *builder, master, layout *xmltree.Node, err error)
 		layout.SetAttr("style:name", fresh)
 		automatic.Append(layout)
 		master.SetAttr("style:page-layout-name", fresh)
-		s.doc.Changed(stylesName)
+		s.doc.core.Changed(stylesName)
 	}
 	return b, master, layout, nil
 }
@@ -267,7 +267,7 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 		}
 	}
 	masters.Append(next)
-	d.Changed(stylesName)
+	d.core.Changed(stylesName)
 	// The copied headers show until the new section asks for its own.
 	if d.inherited == nil {
 		d.inherited = map[string]bool{}
@@ -367,12 +367,12 @@ func (b *builder) arrange(layout *xmltree.Node, side string, margin, distance la
 // SetPage changes the pages of the section. A problem is reported on Save.
 func (s *section) SetPage(style lauda.PageStyle) {
 	if err := document.CheckPage(style); err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	b, master, layout, err := s.layout()
 	if err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	page := pageProperties{b.child(layout, "style:page-layout-properties", layoutOrder)}
@@ -441,7 +441,7 @@ func (s *section) SetPage(style lauda.PageStyle) {
 		}
 		b.arrange(layout, side.name, margin, distance)
 	}
-	s.doc.Changed(stylesName)
+	s.doc.core.Changed(stylesName)
 
 	if style.FirstNumber > 0 {
 		s.setFirstNumber(style.FirstNumber)
@@ -452,12 +452,12 @@ func (s *section) SetPage(style lauda.PageStyle) {
 func (s *section) setFirstNumber(number int) {
 	content, text, err := s.doc.officeText()
 	if err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	first, err := s.doc.firstMaster()
 	if err != nil {
-		s.doc.Fail(err)
+		s.doc.core.Fail(err)
 		return
 	}
 	var start *xmltree.Node
@@ -468,7 +468,7 @@ func (s *section) setFirstNumber(number int) {
 		}
 	}
 	if start == nil || start.Is("text:list") {
-		s.doc.Fail(fmt.Errorf("%w: page numbering needs a paragraph in the section; set it after the content", lauda.ErrUnsupported))
+		s.doc.core.Fail(fmt.Errorf("%w: page numbering needs a paragraph in the section; set it after the content", lauda.ErrUnsupported))
 		return
 	}
 	content.restyle(start, func(style *xmltree.Node) {
@@ -504,7 +504,7 @@ func (s *section) story(side string, kind lauda.PageKind) (lauda.Container, erro
 			node = b.el("style:" + local)
 			node.Append(b.el("text:p"))
 			document.InsertAfterAny(master, node, masterOrder[:slices.Index(masterOrder, local)+1])
-			s.doc.Changed(stylesName)
+			s.doc.core.Changed(stylesName)
 		}
 		return node
 	}
@@ -529,7 +529,7 @@ func (s *section) story(side string, kind lauda.PageKind) (lauda.Container, erro
 			child.Remove()
 		}
 		node.Append(b.el("text:p"))
-		s.doc.Changed(stylesName)
+		s.doc.core.Changed(stylesName)
 	}
 	content := &container{builder: b, parent: node}
 	// A single bare paragraph only holds the place.

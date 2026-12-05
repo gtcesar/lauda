@@ -34,7 +34,7 @@ func textName(node *xmltree.Node) string {
 // Headers and footers live in the master pages of styles.xml.
 func (d dialect) Stories() ([]string, error) {
 	stories := []string{contentPart}
-	if d.doc.Package.Has("styles.xml") {
+	if d.doc.core.Package.Has("styles.xml") {
 		stories = append(stories, "styles.xml")
 	}
 	return stories, nil

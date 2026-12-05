@@ -45,7 +45,7 @@ func (d *Document) controls() ([]control, error) {
 	}
 	var found []control
 	for _, part := range stories {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return nil, err
 		}
@@ -83,13 +83,13 @@ func (d *Document) contentText(contents *xmltree.Node) string {
 	var lines []string
 	contents.Walk(func(node *xmltree.Node) bool {
 		if word(node) == "p" {
-			lines = append(lines, d.PlainText(node))
+			lines = append(lines, d.core.PlainText(node))
 			return false
 		}
 		return true
 	})
 	if len(lines) == 0 { // the control sits inside a paragraph
-		return d.PlainText(contents)
+		return d.core.PlainText(contents)
 	}
 	return strings.Join(lines, "\n")
 }
@@ -140,7 +140,7 @@ func (d *Document) SetControl(name, value string) (int, error) {
 		if err := d.fillControl(c, value); err != nil {
 			return 0, err
 		}
-		d.Changed(c.part)
+		d.core.Changed(c.part)
 	}
 	return len(wanted), nil
 }

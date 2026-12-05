@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0 — 2026-12-05
+
+- Breaking: internal helpers that `docx.Document` and `odt.Document` exposed by
+  accident are gone: `Alone`, `BeforeSave`, `Changed`, `Fail`, `Line`, `PlainText`,
+  `ReplaceMarks`, `Tree`, `Use` and the field `Package`. Nothing documented changed.
+
 ## 0.9.1 — 2026-12-05
 
 - Tests, examples and test files in English.

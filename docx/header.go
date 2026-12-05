@@ -69,7 +69,7 @@ func (s *section) story(what, element, contentType string, kind lauda.PageKind) 
 		if err != nil {
 			return nil, err
 		}
-		id, err := d.Package.AddRelationship(d.mainPart, relationships+"/"+what, relative(d.mainPart, part))
+		id, err := d.core.Package.AddRelationship(d.mainPart, relationships+"/"+what, relative(d.mainPart, part))
 		if err != nil {
 			return nil, err
 		}
@@ -77,14 +77,14 @@ func (s *section) story(what, element, contentType string, kind lauda.PageKind) 
 		reference.SetAttr("xmlns:r", relationships)
 		reference.SetAttr("r:id", id)
 		document.InsertAfterAny(s.node, reference, []string{"headerReference", "footerReference"})
-		d.Changed(d.mainPart)
+		d.core.Changed(d.mainPart)
 	}
 
 	// A different first page or different even pages also need a switch.
 	switch kind {
 	case lauda.FirstPage:
 		s.property(b, "titlePg")
-		d.Changed(d.mainPart)
+		d.core.Changed(d.mainPart)
 	case lauda.EvenPages:
 		if err := d.useEvenAndOddHeaders(); err != nil {
 			return nil, err
@@ -145,7 +145,7 @@ func (s *section) referenced(element, kind string) (string, error) {
 // has only once, and name1.xml, name2.xml... for the others.
 func (d *Document) newPart(name, contentType, content string) (string, error) {
 	used := map[string]bool{}
-	for _, existing := range d.Package.Names() {
+	for _, existing := range d.core.Package.Names() {
 		used[strings.ToLower(existing)] = true
 	}
 	folder := path.Dir(d.mainPart)
@@ -157,10 +157,10 @@ func (d *Document) newPart(name, contentType, content string) (string, error) {
 	for n := 1; part == "" || used[strings.ToLower(part)]; n++ {
 		part = path.Join(folder, fmt.Sprintf("%s%d.xml", name, n))
 	}
-	if err := d.Package.Set(part, []byte(content)); err != nil {
+	if err := d.core.Package.Set(part, []byte(content)); err != nil {
 		return "", err
 	}
-	return part, d.Package.AddOverride(part, contentType)
+	return part, d.core.Package.AddOverride(part, contentType)
 }
 
 // relative writes the target of a relationship from source to a part.
@@ -184,7 +184,7 @@ func (d *Document) useEvenAndOddHeaders() error {
 	}
 	if childNamed(root, "evenAndOddHeaders") == nil {
 		document.InsertAfterAny(root, b.el("evenAndOddHeaders"), beforeEvenAndOdd)
-		d.Changed(part)
+		d.core.Changed(part)
 	}
 	return nil
 }

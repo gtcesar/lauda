@@ -31,17 +31,17 @@ func (d *Document) store(picture document.Picture) (string, error) {
 		return name, nil
 	}
 	used := map[string]bool{}
-	for _, existing := range d.Package.Names() {
+	for _, existing := range d.core.Package.Names() {
 		used[strings.ToLower(existing)] = true
 	}
 	name := ""
 	for n := 1; name == "" || used[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("Pictures/image%d.%s", n, picture.Extension)
 	}
-	if err := d.Package.Set(name, picture.Data); err != nil {
+	if err := d.core.Package.Set(name, picture.Data); err != nil {
 		return "", err
 	}
-	if err := d.Package.AddManifestEntry(name, picture.ContentType); err != nil {
+	if err := d.core.Package.AddManifestEntry(name, picture.ContentType); err != nil {
 		return "", err
 	}
 	if d.media == nil {
@@ -71,11 +71,11 @@ func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 		var frame *xmltree.Node
 		if frame, err = p.frame(picture, size); err == nil {
 			p.node.Append(frame)
-			p.doc.Changed(p.part)
+			p.doc.core.Changed(p.part)
 		}
 	}
 	if err != nil {
-		p.doc.Fail(err)
+		p.doc.core.Fail(err)
 	}
 	return p
 }
@@ -90,7 +90,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 	if _, err := d.builder(contentName); err != nil {
 		return 0, err
 	}
-	return d.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
 		b, err := d.builder(part)
 		if err != nil {
 			return err

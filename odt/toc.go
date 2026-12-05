@@ -30,7 +30,7 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 	d := c.doc
 	s, err := document.Levels(document.First(style))
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return
 	}
 	t := &toc{builder: c.builder, style: s, name: d.newName("LToc")}
@@ -91,7 +91,7 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 		t.levels = append(t.levels, c.auto("paragraph", name, []*xmltree.Node{props}))
 	}
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return
 	}
 
@@ -99,7 +99,7 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 	t.body = c.el("text:index-body")
 	index.Append(source, t.body)
 	c.add(index)
-	d.BeforeSave(t.build)
+	d.core.BeforeSave(t.build)
 }
 
 type heading struct {
@@ -110,7 +110,7 @@ type heading struct {
 
 // headings lists the headings of the body in reading order.
 func (d *Document) headings(from, to int) ([]heading, error) {
-	tree, err := d.Tree(contentName)
+	tree, err := d.core.Tree(contentName)
 	if err != nil {
 		return nil, err
 	}
@@ -129,7 +129,7 @@ func (d *Document) headings(from, to int) ([]heading, error) {
 		if err != nil {
 			level = 1
 		}
-		if text := d.Line(node); level >= from && level <= to && text != "" {
+		if text := d.core.Line(node); level >= from && level <= to && text != "" {
 			found = append(found, heading{node: node, level: level, text: text})
 		}
 		return false
@@ -158,7 +158,7 @@ func (b *builder) anchor(heading *xmltree.Node) (string, error) {
 	}
 	b.doc.bookmarks[name] = true
 	heading.Prepend(b.el("text:bookmark", "text:name", name))
-	b.doc.Changed(b.part)
+	b.doc.core.Changed(b.part)
 	return name, nil
 }
 
@@ -167,7 +167,7 @@ func (t *toc) build() {
 	b, d := t.builder, t.builder.doc
 	headings, err := d.headings(t.style.MinLevel, t.style.MaxLevel)
 	if err != nil {
-		d.Fail(err)
+		d.core.Fail(err)
 		return
 	}
 	for _, child := range t.body.Children() {
@@ -183,7 +183,7 @@ func (t *toc) build() {
 	for _, h := range headings {
 		name, err := b.anchor(h.node)
 		if err != nil {
-			d.Fail(err)
+			d.core.Fail(err)
 			return
 		}
 		p := b.el("text:p", "text:style-name", t.levels[h.level-t.style.MinLevel])
@@ -196,5 +196,5 @@ func (t *toc) build() {
 		link.Append(b.el("text:tab"),
 			b.el("text:bookmark-ref", "text:ref-name", name, "text:reference-format", "page"))
 	}
-	d.Changed(b.part)
+	d.core.Changed(b.part)
 }

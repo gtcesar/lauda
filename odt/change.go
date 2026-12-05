@@ -49,7 +49,7 @@ func (d *Document) revisions() ([]*revision, error) {
 	}
 	var all []*revision
 	for _, part := range stories {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return nil, err
 		}
@@ -224,7 +224,7 @@ func (d *Document) forget(all []*revision) {
 			}
 		}
 		r.region.Remove()
-		d.Changed(r.part)
+		d.core.Changed(r.part)
 	}
 	for _, r := range all {
 		// An empty list stays only while the editor is still recording, which

@@ -48,7 +48,7 @@ func (d *Document) revisionParts() ([]string, error) {
 		if err != nil {
 			return nil, err
 		}
-		if part != "" && d.Package.Has(part) {
+		if part != "" && d.core.Package.Has(part) {
 			parts = append(parts, part)
 		}
 	}
@@ -62,7 +62,7 @@ func (d *Document) revisions() (found []revision, marks []revision, err error) {
 		return nil, nil, err
 	}
 	for _, part := range parts {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -141,7 +141,7 @@ func (d *Document) resolveChanges(accept bool) (int, error) {
 	todo := &cleanup{references: map[string]string{}}
 	// From the last to the first, so what is inside goes before what is around.
 	for _, r := range slices.Backward(found) {
-		d.Changed(r.part)
+		d.core.Changed(r.part)
 		if r.Kind == lauda.Formatting {
 			if accept || word(r.node) == "cellMerge" {
 				r.node.Remove()
@@ -154,7 +154,7 @@ func (d *Document) resolveChanges(accept bool) (int, error) {
 	}
 	for _, mark := range marks {
 		mark.node.Remove()
-		d.Changed(mark.part)
+		d.core.Changed(mark.part)
 	}
 	for _, p := range todo.paragraphs {
 		d.join(p, todo)
@@ -405,7 +405,7 @@ func (d *Document) dropReferences(references map[string]string) error {
 		return err
 	}
 	for _, part := range stories {
-		tree, err := d.Tree(part)
+		tree, err := d.core.Tree(part)
 		if err != nil {
 			return err
 		}
@@ -424,7 +424,7 @@ func (d *Document) dropReferences(references map[string]string) error {
 		})
 		for _, node := range gone {
 			node.Remove()
-			d.Changed(part)
+			d.core.Changed(part)
 		}
 	}
 	return nil
