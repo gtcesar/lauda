@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixes
+
+- `.docx`: the text of new tables no longer touches the borders. Cells get the left and
+  right margin of Word, 0.19 cm, as `.odt` already did. Tables that were already in a
+  document are not changed.
+
 ## 0.11.0 — 2026-12-05
 
 ### API

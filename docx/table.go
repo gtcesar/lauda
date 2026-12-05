@@ -47,6 +47,13 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		}
 		props.Append(borders)
 	}
+	// The inner margin of the cells is the default of Word. A new document has no
+	// table style to give it, and without one the text touches the borders.
+	margins := c.el("tblCellMar")
+	for _, side := range []string{"left", "right"} {
+		margins.Append(c.el(side, "w", "108", "type", "dxa"))
+	}
+	props.Append(margins)
 
 	grid := c.el("tblGrid")
 	node.Append(props, grid)

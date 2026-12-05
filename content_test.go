@@ -105,6 +105,17 @@ func TestTableSpansAreCompleted(t *testing.T) {
 	}
 }
 
+func TestTableCellsHaveAnInnerMargin(t *testing.T) {
+	doc, body := blank(t)
+	body.AddTable(lauda.TableStyle{Borders: true}).AddRow().AddCell(lauda.Cm(2)).AddText("a")
+
+	// The margin comes after the borders, as the schema requires.
+	want := `</w:tblBorders><w:tblCellMar><w:left w:w="108" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr>`
+	if got := bodyXML(t, doc); !strings.Contains(got, want) {
+		t.Errorf("xml = %s", got)
+	}
+}
+
 func TestCellAlwaysEndsWithAParagraph(t *testing.T) {
 	doc, body := blank(t)
 	cell := body.AddTable().AddRow().AddCell(0)

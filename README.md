@@ -30,7 +30,8 @@ Fill templates, write reports, review documents — one API, two formats.
 [Links, notes, contents](#-links-notes-and-table-of-contents) ·
 [Review and forms](#-review-and-forms) · [Errors](#%EF%B8%8F-errors) ·
 [Formats](#%EF%B8%8F-where-the-formats-differ) · [How it works](#-how-it-works) ·
-[Status](#-status)
+[Status](#-status) ·
+[Roadmap](#%EF%B8%8F-roadmap)
 
 ## ✨ Why
 
@@ -341,8 +342,12 @@ lauda            interfaces, options, measures, errors
 
 ## 🚦 Status
 
-> **Lauda has not reached 1.0.** It is in the 0.x series: ready to try, but a new version
-> may still change the API. The [changelog](CHANGELOG.md) tells what changed in each one.
+> **Lauda has not reached 1.0.** It is built step by step, with no deadline. Each step gets a
+> `0.x` version tag that you can already use; **1.0 will be the first full release**. Until
+> then a new version may change the API. The [changelog](CHANGELOG.md) tells what changed.
+
+**The goal** is a complete library to create and edit Word and OpenDocument text files in Go,
+enough for systems that produce reports, proposals, contracts and forms.
 
 **Works today**, in `.docx` and `.odt`:
 
@@ -354,19 +359,26 @@ lauda            interfaces, options, measures, errors
 - fill content controls (`.docx`).
 
 The results are checked with LibreOffice and against the official schemas of both formats.
+Sample files open in Microsoft Word; a check of each feature there is still in progress.
 
-**Missing before 1.0**
+## 🗺️ Roadmap
 
-- [ ] Check the results in Microsoft Word
-- [ ] Use the API for a while before promising to keep it
+What is planned before 1.0, roughly in this order. The list may change.
 
-**Not supported yet**
+- [ ] **Microsoft Word**: finish the check and fix what it shows
+- [ ] **Templates**: repeat a table row or a block for each item of a list, keep or remove a
+  block by a condition, formatted text in the middle of a line
+- [ ] **Editing**: walk through the paragraphs and tables of an existing document, change,
+  insert and delete them; document properties
+- [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,
+  table styles, custom numbering, columns, watermarks
+- [ ] **Objects**: floating images, text boxes, shapes, charts, equations
+- [ ] **Forms and review**: check boxes and picture controls, creating controls, recording
+  tracked changes, replies to comments, document protection
+- [ ] **Stable API**: use it in real systems, then promise to keep it
 
-- repeating a table row or a block of a template for a list of items;
-- recording new tracked changes;
-- filling check boxes, picture controls and controls bound to data;
-- creating charts, equations and shapes;
-- the old `.doc` format, RTF, and exporting to PDF.
+**Not goals**: exporting to PDF (convert the file with a tool made for that), the old `.doc`
+format and RTF.
 
 ## 🧪 Development
 
