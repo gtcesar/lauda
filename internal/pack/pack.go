@@ -83,6 +83,9 @@ type Package struct {
 	limits  Limits
 }
 
+// New returns an empty package, to build a document from scratch.
+func New() *Package { return &Package{limits: DefaultLimits()} }
+
 // Open reads a whole package into memory.
 func Open(data []byte, limits Limits) (*Package, error) {
 	limits = limits.withDefaults()

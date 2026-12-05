@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+- Create paragraphs, formatted text and tables in `.docx`; `docx.New` for a blank document.
+- `SetBlock` replaces a mark that is alone in its paragraph with any content.
+- Row and column spans, with the covered cells added automatically.
+- `Length` measures (`Cm`, `Mm`, `Inch`, `Pt`).
+
 ## 0.2.0 (unreleased)
 
 - `Text`, `Variables`, `SetValue` and `SetValues` for `.docx` and `.odt`.

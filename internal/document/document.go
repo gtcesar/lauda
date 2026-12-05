@@ -11,6 +11,7 @@ import (
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/pack"
+	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
 // Base is the common part of an open document.
@@ -18,6 +19,12 @@ type Base struct {
 	Package *pack.Package
 	format  lauda.Format
 	dialect Dialect
+
+	// Parts already parsed. A changed one is written back to the package only
+	// when its bytes are needed, so many edits cost a single serialisation.
+	trees map[string]*xmltree.Document
+	dirty map[string]bool
+	err   error // first problem found while building content
 }
 
 // ReadFile loads a file, refusing it before reading if it is over the limit.
@@ -50,6 +57,51 @@ func ReadAt(r io.ReaderAt, size int64, config lauda.Config) ([]byte, error) {
 	return data, nil
 }
 
+// Tree parses a part once and keeps it, so that every edit works on the same tree.
+func (b *Base) Tree(name string) (*xmltree.Document, error) {
+	if tree := b.trees[name]; tree != nil {
+		return tree, nil
+	}
+	data, err := b.Package.Read(name)
+	if err != nil {
+		return nil, err
+	}
+	tree, err := xmltree.Parse(data)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	if b.trees == nil {
+		b.trees, b.dirty = map[string]*xmltree.Document{}, map[string]bool{}
+	}
+	b.trees[name] = tree
+	return tree, nil
+}
+
+// Changed marks a parsed part to be written again.
+func (b *Base) Changed(name string) { b.dirty[name] = true }
+
+// Fail remembers an error found while building content. The builder methods
+// return no error, to keep calls short; Save reports the first one.
+func (b *Base) Fail(err error) {
+	if b.err == nil {
+		b.err = err
+	}
+}
+
+// flush writes the changed trees back into the package.
+func (b *Base) flush() error {
+	if b.err != nil {
+		return b.err
+	}
+	for name := range b.dirty {
+		if err := b.Package.Set(name, b.trees[name].Bytes()); err != nil {
+			return err
+		}
+		delete(b.dirty, name)
+	}
+	return nil
+}
+
 // Use tells Base how to read the XML of the format.
 func (b *Base) Use(dialect Dialect) { b.dialect = dialect }
 
@@ -69,10 +121,20 @@ func (b *Base) Format() lauda.Format { return b.format }
 func (b *Base) Parts() []string { return b.Package.Names() }
 
 // Part returns a copy of the content of one file of the package.
-func (b *Base) Part(name string) ([]byte, error) { return b.Package.Read(name) }
+func (b *Base) Part(name string) ([]byte, error) {
+	if err := b.flush(); err != nil {
+		return nil, err
+	}
+	return b.Package.Read(name)
+}
 
 // Save writes the whole package.
-func (b *Base) Save(w io.Writer) error { return b.Package.Write(w) }
+func (b *Base) Save(w io.Writer) error {
+	if err := b.flush(); err != nil {
+		return err
+	}
+	return b.Package.Write(w)
+}
 
 // SaveFile writes to a temporary file in the same folder and then renames it,
 // so a failure never leaves a half written document over the previous one.

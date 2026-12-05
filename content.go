@@ -1,0 +1,134 @@
+package lauda
+
+// This file is the contract for creating content. It is the same idea in every
+// format: a Container receives paragraphs and tables, whether it is the body of
+// the document or a table cell.
+
+import (
+	"errors"
+	"math"
+)
+
+// ErrInvalidStyle: a style has a value that cannot be written, such as a colour
+// that is not RRGGBB.
+var ErrInvalidStyle = errors.New("lauda: invalid style")
+
+// Length is a measure. Build it with Cm, Mm, Inch or Pt and the library
+// converts it to whatever unit the format asks for.
+type Length int64
+
+// One unit of each, counted in EMU, the finest unit of Office Open XML.
+const (
+	emuPerInch = 914_400
+	emuPerCm   = 360_000
+	emuPerPt   = 12_700
+	emuPerTwip = 635
+)
+
+func Cm(v float64) Length   { return Length(math.Round(v * emuPerCm)) }
+func Mm(v float64) Length   { return Cm(v / 10) }
+func Inch(v float64) Length { return Length(math.Round(v * emuPerInch)) }
+func Pt(v float64) Length   { return Length(math.Round(v * emuPerPt)) }
+
+// Twips is the unit of page and table sizes in .docx (1/1440 of an inch).
+func (l Length) Twips() int { return int(math.Round(float64(l) / emuPerTwip)) }
+
+// Align is the horizontal alignment of a paragraph or of a table.
+type Align int
+
+const (
+	AlignDefault Align = iota
+	AlignLeft
+	AlignCenter
+	AlignRight
+	AlignJustify // paragraphs only
+)
+
+// VAlign is the vertical alignment inside a table cell.
+type VAlign int
+
+const (
+	VAlignDefault VAlign = iota
+	VAlignTop
+	VAlignMiddle
+	VAlignBottom
+)
+
+// The zero value of every style field means "leave as the document says", so a
+// style only needs the fields that matter.
+
+// TextStyle formats a run of text.
+type TextStyle struct {
+	Font      string
+	Size      float64 // in points
+	Color     string  // RRGGBB, with or without "#"
+	Bold      bool
+	Italic    bool
+	Underline bool
+	Strike    bool
+}
+
+// ParagraphStyle formats a whole paragraph.
+type ParagraphStyle struct {
+	Align           Align
+	SpaceBefore     Length
+	SpaceAfter      Length
+	IndentLeft      Length
+	KeepNext        bool // stay on the same page as the next paragraph
+	PageBreakBefore bool
+}
+
+// TableStyle formats a table.
+type TableStyle struct {
+	Width   Length
+	Align   Align
+	Borders bool // single lines around the table and its cells
+}
+
+// RowStyle formats a table row.
+type RowStyle struct {
+	Height  Length // minimum height
+	Header  bool   // repeat at the top of every page
+	NoSplit bool   // do not break the row between pages
+}
+
+// CellStyle formats a table cell and says how many columns and rows it covers.
+type CellStyle struct {
+	ColSpan    int
+	RowSpan    int
+	VAlign     VAlign
+	Background string // RRGGBB
+}
+
+// Container is anything that holds blocks: the body or a table cell. Each
+// method takes the style as an optional last argument.
+type Container interface {
+	// AddParagraph appends an empty paragraph.
+	AddParagraph(style ...ParagraphStyle) Paragraph
+	// AddText appends a paragraph with one run of text.
+	AddText(text string, style ...TextStyle) Paragraph
+	// AddTable appends a table.
+	AddTable(style ...TableStyle) Table
+}
+
+// Paragraph receives runs of text, each with its own formatting.
+type Paragraph interface {
+	// AddText appends a run. It returns the paragraph, so calls can be chained.
+	AddText(text string, style ...TextStyle) Paragraph
+}
+
+// Table is built row by row.
+type Table interface {
+	AddRow(style ...RowStyle) Row
+}
+
+// Row is built cell by cell. Columns taken by a RowSpan from above are filled
+// automatically; add only the cells that are really there.
+type Row interface {
+	AddCell(width Length, style ...CellStyle) Cell
+}
+
+// Cell holds blocks, like the body.
+type Cell interface {
+	Container
+}

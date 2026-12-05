@@ -4,7 +4,6 @@ package document
 // because each one describes its own XML through the Dialect interface.
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -63,13 +62,9 @@ func (b *Base) stories() ([]story, error) {
 	}
 	var stories []story
 	for _, name := range names {
-		data, err := b.Package.Read(name)
+		tree, err := b.Tree(name)
 		if err != nil {
 			return nil, err
-		}
-		tree, err := xmltree.Parse(data)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
 		}
 		s := story{name: name, tree: tree}
 		b.collect(tree.Root(), false, &s.paragraphs)
@@ -176,28 +171,47 @@ func (b *Base) SetValues(values map[string]string) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	// Nothing is stored until every story has been processed.
-	changed := map[string][]byte{}
 	total := 0
 	for _, s := range stories {
-		touched := false
 		for _, p := range s.paragraphs {
 			n := b.fill(p.node, byName)
-			touched = touched || n > 0
+			if n == 0 {
+				continue
+			}
+			b.Changed(s.name)
 			if !p.duplicate {
 				total += n
 			}
 		}
-		if touched {
-			changed[s.name] = s.tree.Bytes()
-		}
-	}
-	for name, data := range changed {
-		if err := b.Package.Set(name, data); err != nil {
-			return 0, err
-		}
 	}
 	return total, nil
+}
+
+// Mark describes a paragraph whose whole text is one mark.
+type Mark struct {
+	Part      string
+	Node      *xmltree.Node
+	Duplicate bool
+}
+
+// Alone finds the paragraphs that contain nothing but ${name}.
+func (b *Base) Alone(name string) ([]Mark, error) {
+	if inner, ok := strings.CutPrefix(name, "${"); ok {
+		name = strings.TrimSuffix(inner, "}")
+	}
+	stories, err := b.stories()
+	if err != nil {
+		return nil, err
+	}
+	var found []Mark
+	for _, s := range stories {
+		for _, p := range s.paragraphs {
+			if strings.TrimSpace(join(b.dialect.Pieces(p.node))) == "${"+name+"}" {
+				found = append(found, Mark{Part: s.name, Node: p.node, Duplicate: p.duplicate})
+			}
+		}
+	}
+	return found, nil
 }
 
 // fill replaces the marks of one paragraph. Editors often split "${name}" into

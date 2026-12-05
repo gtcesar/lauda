@@ -83,6 +83,9 @@ var (
 	// ErrEncrypted: the content is protected by a password.
 	ErrEncrypted = errors.New("lauda: document is password protected")
 
+	// ErrUnsupported: the library does not do this yet for this document.
+	ErrUnsupported = errors.New("lauda: not supported yet")
+
 	ErrNotZip       = pack.ErrNotZip
 	ErrTooLarge     = pack.ErrTooLarge
 	ErrUnsafeName   = pack.ErrUnsafeName

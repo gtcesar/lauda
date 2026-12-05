@@ -75,6 +75,40 @@ go run ./examples/fill testdata/template.docx examples/output.docx cliente="Acme
 - Values are escaped; line breaks and tabs become real ones.
 - A value that looks like a mark is not filled again.
 
+## 🧱 Creating content (`.docx`)
+
+```go
+doc, err := docx.New() // or docx.Open an existing file
+if err != nil {
+	return err
+}
+body, err := doc.Body()
+if err != nil {
+	return err
+}
+
+body.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
+	AddText("Inspection report", lauda.TextStyle{Bold: true, Size: 18})
+
+table := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Borders: true})
+row := table.AddRow(lauda.RowStyle{Header: true})
+row.AddCell(lauda.Cm(12)).AddText("Item")
+row.AddCell(lauda.Cm(5)).AddText("Result")
+
+return doc.SaveFile("report.docx")
+```
+
+A mark that sits alone in its paragraph can be replaced by any content:
+
+```go
+doc.SetBlock("items", func(c lauda.Container) {
+	c.AddTable(lauda.TableStyle{Borders: true}).AddRow().AddCell(lauda.Cm(8)).AddText("Hoist")
+})
+```
+
+Cells can span columns and rows (`CellStyle{ColSpan: 2}`, `CellStyle{RowSpan: 3}`); the
+covered cells are filled in for you. Full example: `go run ./examples/report examples/output.docx`.
+
 ## 📦 Packages
 
 | Package | What it does |
@@ -89,7 +123,7 @@ go run ./examples/fill testdata/template.docx examples/output.docx cliente="Acme
 |---|---|---|
 | 0.1 | open and save without changing content | ✅ |
 | 0.2 | read text, template marks and values | ✅ |
-| 0.3 | paragraphs, formatting and tables | |
+| 0.3 | paragraphs, formatting and tables (`.docx`) | ✅ |
 | 0.4 | images | |
 | 0.5 | pages, headers, footers, page numbers | |
 | 0.6 | named styles and lists | |
