@@ -174,6 +174,58 @@ func (d *Document) AcceptChanges() (int, error) {
 	return len(all), nil
 }
 
+// positions numbers the nodes of the tree that holds node, in reading order.
+func positions(node *xmltree.Node) map[*xmltree.Node]int {
+	for node.Parent() != nil {
+		node = node.Parent()
+	}
+	order := map[*xmltree.Node]int{}
+	node.Walk(func(n *xmltree.Node) bool {
+		order[n] = len(order)
+		return true
+	})
+	return order
+}
+
+type stretch struct{ start, end *xmltree.Node }
+
+// insertions returns what has to be removed to reject the insertions: those that
+// overlap, or sit one inside the other, become a single stretch.
+func insertions(all []*revision) ([]stretch, error) {
+	orders := map[string]map[*xmltree.Node]int{}
+	byPart := map[string][]stretch{}
+	var parts []string
+	for _, r := range all {
+		if r.Kind != lauda.Insertion {
+			continue
+		}
+		if orders[r.part] == nil {
+			orders[r.part] = positions(r.start)
+			parts = append(parts, r.part)
+		}
+		if orders[r.part][r.end] < orders[r.part][r.start] {
+			return nil, fmt.Errorf("%w: insertion %q ends before it starts", lauda.ErrUnsupported, r.id)
+		}
+		byPart[r.part] = append(byPart[r.part], stretch{r.start, r.end})
+	}
+	var merged []stretch
+	for _, part := range parts {
+		order, found := orders[part], byPart[part]
+		slices.SortFunc(found, func(a, b stretch) int { return order[a.start] - order[b.start] })
+		current := found[0]
+		for _, next := range found[1:] {
+			if order[next.start] > order[current.end] {
+				merged = append(merged, current)
+				current = next
+			} else if order[next.end] > order[current.end] {
+				current.end = next.end
+			}
+		}
+		merged = append(merged, current)
+	}
+	return merged, nil
+}
+
 // RejectChanges undoes every pending change. A change of formatting cannot be
 // undone, because the document does not record what was there before.
 func (d *Document) RejectChanges() (int, error) {
@@ -201,10 +253,12 @@ func (d *Document) RejectChanges() (int, error) {
 			}
 		}
 	}
-	for _, r := range all {
-		if r.Kind == lauda.Insertion {
-			d.removeRange(r.start, r.end)
-		}
+	stretches, err := insertions(all)
+	if err != nil {
+		return 0, err
+	}
+	for _, s := range stretches {
+		d.removeRange(s.start, s.end)
 	}
 	for _, r := range all {
 		if r.Kind == lauda.Deletion && r.point.Parent() != nil {
@@ -316,6 +370,24 @@ func shell(node *xmltree.Node) *xmltree.Node {
 	return copied
 }
 
+// readsBefore reports whether the paragraph shows something ahead of the point.
+func readsBefore(paragraph, point *xmltree.Node) bool {
+	found, reached := false, false
+	paragraph.Walk(func(node *xmltree.Node) bool {
+		reached = reached || node == point
+		if reached {
+			return false
+		}
+		switch textName(node) {
+		case "s", "tab", "line-break":
+			found = true
+		}
+		found = found || (node.Kind() == xmltree.TextKind && node.Text() != "")
+		return true
+	})
+	return found
+}
+
 // reinsert puts deleted paragraphs back where the mark is. The first one
 // continues the text before the mark and the last one starts the text after it.
 func (d *Document) reinsert(point *xmltree.Node, contents []*xmltree.Node) {
@@ -346,6 +418,10 @@ func (d *Document) reinsert(point *xmltree.Node, contents []*xmltree.Node) {
 		return
 	}
 
+	// With text ahead of the mark the paragraph is still itself, a heading
+	// included. Otherwise it takes the form of the first deleted one.
+	keep := readsBefore(host, point)
+
 	// Split the paragraph at the mark, repeating the spans around it.
 	var tail []*xmltree.Node
 	node := point
@@ -366,6 +442,9 @@ func (d *Document) reinsert(point *xmltree.Node, contents []*xmltree.Node) {
 		end.Prepend(child)
 	}
 	head := shell(contents[0])
+	if keep {
+		head = shell(host)
+	}
 	head.Append(host.Children()...)
 	host.ReplaceWith(head)
 	previous := head

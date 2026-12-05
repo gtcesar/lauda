@@ -4,6 +4,7 @@ package docx
 // characters live in w:t elements.
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/gtcesar/lauda/internal/document"
@@ -41,7 +42,8 @@ func (d dialect) Stories() ([]string, error) {
 		return nil, err
 	}
 	var stories []string
-	seen := map[string]bool{}
+	// A relationship may point back to the body, which is read only once.
+	seen := map[string]bool{d.doc.mainPart: true}
 	for _, kind := range storyOrder {
 		if kind == "/document" {
 			stories = append(stories, d.doc.mainPart)
@@ -125,10 +127,9 @@ func (dialect) Write(node *xmltree.Node, value string) {
 	}
 	value = strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
 
-	setText := func(t *xmltree.Node, text string) {
-		t.SetText(text)
-		// Without this attribute Word drops spaces at the edges.
-		if text != strings.TrimSpace(text) {
+	// Without this attribute Word drops spaces at the edges.
+	preserve := func(t *xmltree.Node) {
+		if all := t.Text(); all != strings.TrimSpace(all) {
 			t.SetAttr("xml:space", "preserve")
 		}
 	}
@@ -136,13 +137,21 @@ func (dialect) Write(node *xmltree.Node, value string) {
 	// Without separators only the text node changes, keeping its neighbours.
 	if !strings.ContainsAny(value, "\n\t") {
 		node.SetText(value)
-		if all := element.Text(); all != strings.TrimSpace(all) {
-			element.SetAttr("xml:space", "preserve")
-		}
+		preserve(element)
 		return
 	}
 
-	last := element
+	// What follows the node inside the same w:t, such as a comment or more
+	// text, moves to the last w:t created.
+	var rest []*xmltree.Node
+	if children := element.Children(); slices.Index(children, node) >= 0 {
+		rest = children[slices.Index(children, node)+1:]
+	}
+	for _, child := range rest {
+		child.Remove()
+	}
+
+	last, text := element, node
 	add := func(next *xmltree.Node) {
 		last.InsertAfter(next)
 		last = next
@@ -152,18 +161,19 @@ func (dialect) Write(node *xmltree.Node, value string) {
 		if cut < 0 {
 			break
 		}
-		if last == element {
-			setText(element, value[:cut])
-		} else {
-			setText(last, value[:cut])
-		}
+		text.SetText(value[:cut])
+		preserve(last)
 		separator := "br"
 		if value[cut] == '\t' {
 			separator = "tab"
 		}
 		add(xmltree.NewElement(prefix + separator))
 		add(xmltree.NewElement(prefix + "t"))
+		text = xmltree.NewText("")
+		last.Append(text)
 		value = value[cut+1:]
 	}
-	setText(last, value)
+	text.SetText(value)
+	last.Append(rest...)
+	preserve(last)
 }

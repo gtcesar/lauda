@@ -7,7 +7,8 @@ type Editor interface {
 	// Body is the main content. New blocks go at its end.
 	Body() (Container, error)
 	// SetBlock replaces each paragraph whose whole text is ${name} with what
-	// build adds.
+	// build adds. A paragraph that also holds a picture, a note, a comment or
+	// another thing that would be lost gives ErrUnsupported, and nothing changes.
 	SetBlock(name string, build func(Container)) (int, error)
 	// SetImage replaces every mark ${name} with an image.
 	SetImage(name string, data []byte, style ...ImageStyle) (int, error)

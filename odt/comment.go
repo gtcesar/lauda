@@ -45,7 +45,8 @@ func officeElement(node *xmltree.Node) string {
 	return node.Name().Local
 }
 
-// find collects the elements of every story that match.
+// find collects the elements of every story that match, leaving out what was
+// deleted and is only kept in the list of tracked changes.
 func (d *Document) find(match func(*xmltree.Node) bool) (found []*xmltree.Node, parts []string, err error) {
 	stories, err := dialect{d}.Stories()
 	if err != nil {
@@ -57,6 +58,9 @@ func (d *Document) find(match func(*xmltree.Node) bool) (found []*xmltree.Node, 
 			return nil, nil, err
 		}
 		tree.Root().Walk(func(node *xmltree.Node) bool {
+			if textName(node) == "tracked-changes" {
+				return false
+			}
 			if match(node) {
 				found, parts = append(found, node), append(parts, part)
 			}

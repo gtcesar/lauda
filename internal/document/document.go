@@ -4,8 +4,11 @@
 package document
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 
@@ -148,9 +151,18 @@ func (b *Base) Save(w io.Writer) error {
 }
 
 // SaveFile writes to a temporary file in the same folder and then renames it,
-// so a failure never leaves a half written document over the previous one.
+// so a failure never leaves a half written document over the previous one. A
+// file that already exists keeps its permissions; a new one gets the usual ones.
 func (b *Base) SaveFile(path string) (err error) {
-	temp, err := os.CreateTemp(filepath.Dir(path), ".lauda-*")
+	old, statErr := os.Stat(path)
+	mode := fs.FileMode(0o666) // reduced by the umask, as for any new file
+	switch {
+	case statErr == nil:
+		mode = 0o600 // private until it takes the permissions of the old one
+	case !errors.Is(statErr, fs.ErrNotExist):
+		return statErr
+	}
+	temp, err := createTemp(filepath.Dir(path), mode)
 	if err != nil {
 		return err
 	}
@@ -164,12 +176,25 @@ func (b *Base) SaveFile(path string) (err error) {
 	if err = b.Save(temp); err != nil {
 		return err
 	}
-	// CreateTemp makes the file readable only by its owner.
-	if err = temp.Chmod(0o644); err != nil {
-		return err
+	if statErr == nil {
+		if err = temp.Chmod(old.Mode().Perm()); err != nil {
+			return err
+		}
 	}
 	if err = temp.Close(); err != nil {
 		return err
 	}
 	return os.Rename(temp.Name(), path)
+}
+
+// createTemp is os.CreateTemp with a choice of permissions.
+func createTemp(dir string, mode fs.FileMode) (file *os.File, err error) {
+	for range 100 {
+		name := filepath.Join(dir, fmt.Sprintf(".lauda-%d", rand.Uint64()))
+		file, err = os.OpenFile(name, os.O_RDWR|os.O_CREATE|os.O_EXCL, mode)
+		if !errors.Is(err, fs.ErrExist) {
+			break
+		}
+	}
+	return file, err
 }

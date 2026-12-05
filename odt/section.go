@@ -65,6 +65,31 @@ func namedChild(parent *xmltree.Node, element, name string) *xmltree.Node {
 
 // breakOf returns the master page a paragraph or table starts, or "".
 func (b *builder) breakOf(block *xmltree.Node) string {
+	style := b.styleOf(block)
+	if style == nil {
+		return ""
+	}
+	master, _ := style.Attr("style:master-page-name")
+	return master
+}
+
+// breaksBefore reports whether the style of a paragraph asks for a new page or
+// column before it.
+func (b *builder) breaksBefore(block *xmltree.Node) bool {
+	style := b.styleOf(block)
+	if style == nil {
+		return false
+	}
+	props := childElement(style, "style:paragraph-properties")
+	if props == nil {
+		return false
+	}
+	value, _ := props.Attr("fo:break-before")
+	return value == "page" || value == "column"
+}
+
+// styleOf finds the style a block points to, or nil.
+func (b *builder) styleOf(block *xmltree.Node) *xmltree.Node {
 	attribute, _ := styleAttribute(block)
 	name, _ := block.Attr(attribute)
 	style := namedChild(childElement(b.root, "office:automatic-styles"), "style:style", name)
@@ -73,11 +98,7 @@ func (b *builder) breakOf(block *xmltree.Node) string {
 			style = namedChild(childElement(tree.Root(), "office:styles"), "style:style", name)
 		}
 	}
-	if style == nil {
-		return ""
-	}
-	master, _ := style.Attr("style:master-page-name")
-	return master
+	return style
 }
 
 // restyle gives a block a style of its own, copied from the one it has, and

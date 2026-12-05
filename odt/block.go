@@ -4,6 +4,7 @@ package odt
 
 import (
 	"fmt"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/xmltree"
@@ -32,11 +33,28 @@ func (d *Document) Body() (lauda.Container, error) {
 }
 
 // SetBlock replaces each paragraph whose whole text is ${name} with whatever
-// build adds. It returns how many places were replaced.
+// build adds. It returns how many places were replaced. If one of those
+// paragraphs also holds something that would be lost, such as a picture, a note
+// or a comment, or is inside a list item, it returns ErrUnsupported and changes
+// nothing.
 func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, error) {
 	marks, err := d.core.Alone(name)
 	if err != nil {
 		return 0, err
+	}
+	// Check every place before touching any of them.
+	for _, mark := range marks {
+		parent := mark.Node.Parent()
+		if parent == nil {
+			return 0, fmt.Errorf("%w: paragraph outside a document", lauda.ErrWrongFormat)
+		}
+		// A list item only holds paragraphs and lists.
+		if parent.Is("text:list-item") {
+			return 0, fmt.Errorf("%w: block inside a list item", lauda.ErrUnsupported)
+		}
+		if what := holds(mark.Node); what != "" {
+			return 0, fmt.Errorf("%w: a paragraph to be replaced also holds %s", lauda.ErrUnsupported, what)
+		}
 	}
 	for count, mark := range marks {
 		b, err := d.builder(mark.Part)
@@ -44,13 +62,9 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 			return count, err
 		}
 		parent := mark.Node.Parent()
-		// A list item only holds paragraphs and lists.
-		if parent.Is("text:list-item") {
-			return count, fmt.Errorf("%w: block inside a list item", lauda.ErrUnsupported)
-		}
 		// A paragraph that starts a page or a section stays, empty, and the
 		// content follows it.
-		if b.breakOf(mark.Node) != "" {
+		if b.breakOf(mark.Node) != "" || b.breaksBefore(mark.Node) {
 			after := &container{builder: b, parent: parent, before: nextSibling(mark.Node)}
 			for _, child := range mark.Node.Children() {
 				child.Remove()
@@ -63,6 +77,29 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 		d.core.Changed(mark.Part)
 	}
 	return len(marks), nil
+}
+
+// holds names what the paragraph has that text extraction does not show, or "".
+func holds(paragraph *xmltree.Node) string {
+	found := ""
+	paragraph.Walk(func(node *xmltree.Node) bool {
+		name := textName(node)
+		switch office := officeElement(node); {
+		case found != "":
+			return false
+		case node.Kind() != xmltree.ElementKind:
+		case strings.HasSuffix(node.Namespace(), ":drawing:1.0") || strings.HasSuffix(node.Namespace(), ":dr3d:1.0"):
+			found = "a picture or shape"
+		case name == "note":
+			found = "a note"
+		case office == "annotation" || office == "annotation-end":
+			found = "a comment"
+		case name == "change" || name == "change-start" || name == "change-end":
+			found = "a tracked change"
+		}
+		return found == ""
+	})
+	return found
 }
 
 func nextSibling(node *xmltree.Node) *xmltree.Node {

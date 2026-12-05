@@ -25,10 +25,21 @@ func (d *Document) Body() (lauda.Container, error) {
 
 // SetBlock replaces each paragraph whose whole text is ${name} with whatever
 // build adds, for example a table. It returns how many places were replaced.
+// If one of those paragraphs also holds something that would be lost, such as a
+// picture, a note or a comment, it returns ErrUnsupported and changes nothing.
 func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, error) {
 	marks, err := d.core.Alone(name)
 	if err != nil {
 		return 0, err
+	}
+	// Check every place before touching any of them.
+	for _, mark := range marks {
+		if mark.Node.Parent() == nil {
+			return 0, fmt.Errorf("%w: paragraph outside a document", lauda.ErrWrongFormat)
+		}
+		if what := holds(mark.Node); what != "" {
+			return 0, fmt.Errorf("%w: a paragraph to be replaced also holds %s", lauda.ErrUnsupported, what)
+		}
 	}
 	count := 0
 	for _, mark := range marks {
@@ -37,6 +48,7 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 			return count, err
 		}
 		parent := mark.Node.Parent()
+		keepPageBreak(b, mark.Node)
 		build(&container{builder: b, parent: parent, before: mark.Node})
 		removeMark(b, parent, mark.Node)
 		d.core.Changed(mark.Part)
@@ -45,6 +57,59 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 		}
 	}
 	return count, nil
+}
+
+const mathNamespace = "http://schemas.openxmlformats.org/officeDocument/2006/math"
+
+// What a paragraph may hold besides text, and would go away with it.
+var heldContent = map[string]string{
+	"drawing": "a picture or shape", "pict": "a picture or shape", "object": "an object",
+	"footnoteReference": "a note", "endnoteReference": "a note",
+	"footnoteRef": "the number of a note", "endnoteRef": "the number of a note",
+	"commentRangeStart": "a comment", "commentRangeEnd": "a comment",
+	"commentReference": "a comment", "annotationRef": "a comment",
+	"sym": "a symbol", "del": "a tracked deletion", "moveFrom": "a tracked move",
+}
+
+// holds names what the paragraph has that text extraction does not show, or "".
+func holds(paragraph *xmltree.Node) string {
+	found := ""
+	paragraph.Walk(func(node *xmltree.Node) bool {
+		switch name := word(node); {
+		case found != "" || name == "pPr":
+			return false
+		case heldContent[name] != "":
+			found = heldContent[name]
+		case name == "br" && (attribute(node, "type") == "page" || attribute(node, "type") == "column"):
+			found = "a page or column break"
+		case node.Kind() == xmltree.ElementKind && node.Namespace() == mathNamespace:
+			found = "an equation"
+		}
+		return found == ""
+	})
+	return found
+}
+
+// keepPageBreak leaves a "page break before" where it was: it moves to an empty
+// paragraph that stays ahead of the new content.
+func keepPageBreak(b *builder, paragraph *xmltree.Node) {
+	props := childNamed(paragraph, "pPr")
+	if props == nil {
+		return
+	}
+	pageBreak := childNamed(props, "pageBreakBefore")
+	if pageBreak == nil {
+		return
+	}
+	switch attribute(pageBreak, "val") {
+	case "0", "false", "off":
+		return
+	}
+	keep, keepProps := b.el("p"), b.el("pPr")
+	pageBreak.Remove()
+	keepProps.Append(pageBreak)
+	keep.Append(keepProps)
+	paragraph.InsertBefore(keep)
 }
 
 // removeMark takes the paragraph of the mark away without breaking the rules

@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- `SetBlock` no longer discards a picture, note, comment or break that shares the
+  paragraph of the mark: it returns `ErrUnsupported` and changes nothing. A "page
+  break before" is kept, and a broken part no longer causes a panic.
+- `.odt`: rejecting insertions that overlap removes all of them; marks out of order
+  give `ErrUnsupported`; rejecting a deletion no longer turns a heading into a
+  paragraph; deleted comments are not listed.
+- `.docx`: a value with line breaks keeps what shares the text element with the mark;
+  a header that points back to the body is not read twice.
+- `SaveFile` keeps the permissions of the file it replaces, and a new file follows
+  the umask.
+
 ## 0.10.0 — 2026-12-05
 
 - Breaking: internal helpers that `docx.Document` and `odt.Document` exposed by
