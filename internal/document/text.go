@@ -1,0 +1,261 @@
+package document
+
+// This file reads text and fills template marks. It works for both formats
+// because each one describes its own XML through the Dialect interface.
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+// A mark is written ${name}. The name may hold any character but braces and "$".
+var markPattern = regexp.MustCompile(`\$\{([^{}$]+)\}`)
+
+// Barrier is a separator that nobody reads, used where a mark must not cross,
+// such as the limit of a field. Text() leaves it out.
+const Barrier = "\x1f"
+
+// Piece is a stretch of a paragraph, in reading order.
+type Piece struct {
+	Node *xmltree.Node // text node that can be rewritten; nil for a separator
+	Text string        // what the stretch reads as
+}
+
+// Dialect is what each format knows about its own XML.
+type Dialect interface {
+	// Stories lists the parts that hold text: body, headers, footers, notes.
+	Stories() ([]string, error)
+	// IsParagraph reports whether a node is a paragraph.
+	IsParagraph(node *xmltree.Node) bool
+	// Skip reports a subtree that must be ignored, such as deleted text.
+	Skip(node *xmltree.Node) bool
+	// Duplicate reports a subtree that repeats content for older programs. It
+	// is filled like the rest but is not read twice.
+	Duplicate(node *xmltree.Node) bool
+	// Pieces breaks a paragraph into stretches, not entering other paragraphs.
+	Pieces(paragraph *xmltree.Node) []Piece
+	// Write puts a value in a text node, turning line breaks and tabs into the
+	// elements of the format.
+	Write(node *xmltree.Node, value string)
+}
+
+// paragraph is one paragraph found in a story.
+type paragraph struct {
+	node      *xmltree.Node
+	duplicate bool
+}
+
+// story is a parsed part and its paragraphs.
+type story struct {
+	name       string
+	tree       *xmltree.Document
+	paragraphs []paragraph
+}
+
+func (b *Base) stories() ([]story, error) {
+	names, err := b.dialect.Stories()
+	if err != nil {
+		return nil, err
+	}
+	var stories []story
+	for _, name := range names {
+		data, err := b.Package.Read(name)
+		if err != nil {
+			return nil, err
+		}
+		tree, err := xmltree.Parse(data)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", name, err)
+		}
+		s := story{name: name, tree: tree}
+		b.collect(tree.Root(), false, &s.paragraphs)
+		stories = append(stories, s)
+	}
+	return stories, nil
+}
+
+// collect walks the tree gathering paragraphs, including the ones inside tables
+// and text boxes.
+func (b *Base) collect(node *xmltree.Node, duplicate bool, found *[]paragraph) {
+	if node.Kind() != xmltree.ElementKind || b.dialect.Skip(node) {
+		return
+	}
+	duplicate = duplicate || b.dialect.Duplicate(node)
+	if b.dialect.IsParagraph(node) {
+		*found = append(*found, paragraph{node: node, duplicate: duplicate})
+	}
+	for _, child := range node.Children() {
+		b.collect(child, duplicate, found)
+	}
+}
+
+func join(pieces []Piece) string {
+	var text strings.Builder
+	for _, piece := range pieces {
+		text.WriteString(piece.Text)
+	}
+	return text.String()
+}
+
+// Text returns the text of the document, one paragraph per line.
+func (b *Base) Text() (string, error) {
+	stories, err := b.stories()
+	if err != nil {
+		return "", err
+	}
+	var lines []string
+	for _, s := range stories {
+		for _, p := range s.paragraphs {
+			if !p.duplicate {
+				line := join(b.dialect.Pieces(p.node))
+				lines = append(lines, strings.ReplaceAll(line, Barrier, ""))
+			}
+		}
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// mark is a ${name} found in a paragraph.
+type mark struct {
+	name       string
+	begin, end int // position in the joined text
+}
+
+// marks finds the marks of a paragraph that are not interrupted by a separator.
+func marks(pieces []Piece) []mark {
+	text := join(pieces)
+	var found []mark
+	for _, m := range markPattern.FindAllStringSubmatchIndex(text, -1) {
+		if !crossesSeparator(pieces, m[0], m[1]) {
+			found = append(found, mark{name: text[m[2]:m[3]], begin: m[0], end: m[1]})
+		}
+	}
+	return found
+}
+
+// Variables lists the mark names in the order they first appear.
+func (b *Base) Variables() ([]string, error) {
+	stories, err := b.stories()
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, s := range stories {
+		for _, p := range s.paragraphs {
+			for _, m := range marks(b.dialect.Pieces(p.node)) {
+				if !slices.Contains(names, m.name) {
+					names = append(names, m.name)
+				}
+			}
+		}
+	}
+	return names, nil
+}
+
+// SetValue fills every ${name}. The name may be given with or without ${}.
+func (b *Base) SetValue(name, value string) (int, error) {
+	return b.SetValues(map[string]string{name: value})
+}
+
+// SetValues fills all marks in one pass, so a value that looks like a mark is
+// never filled again.
+func (b *Base) SetValues(values map[string]string) (int, error) {
+	byName := make(map[string]string, len(values))
+	for name, value := range values {
+		if inner, ok := strings.CutPrefix(name, "${"); ok {
+			name = strings.TrimSuffix(inner, "}")
+		}
+		byName[name] = value
+	}
+
+	stories, err := b.stories()
+	if err != nil {
+		return 0, err
+	}
+	// Nothing is stored until every story has been processed.
+	changed := map[string][]byte{}
+	total := 0
+	for _, s := range stories {
+		touched := false
+		for _, p := range s.paragraphs {
+			n := b.fill(p.node, byName)
+			touched = touched || n > 0
+			if !p.duplicate {
+				total += n
+			}
+		}
+		if touched {
+			changed[s.name] = s.tree.Bytes()
+		}
+	}
+	for name, data := range changed {
+		if err := b.Package.Set(name, data); err != nil {
+			return 0, err
+		}
+	}
+	return total, nil
+}
+
+// fill replaces the marks of one paragraph. Editors often split "${name}" into
+// several stretches, so the search runs on the joined text: the value goes into
+// the stretch where the mark starts (keeping its formatting) and the rest of the
+// mark is cut from the following ones.
+func (b *Base) fill(node *xmltree.Node, values map[string]string) int {
+	pieces := b.dialect.Pieces(node)
+
+	// Where each piece starts and ends inside the joined text.
+	starts := make([]int, len(pieces)+1)
+	current := make([]string, len(pieces))
+	for i, piece := range pieces {
+		starts[i+1] = starts[i] + len(piece.Text)
+		current[i] = piece.Text
+	}
+	dirty := make([]bool, len(pieces))
+	count := 0
+
+	// From the last mark to the first, so earlier positions stay valid.
+	for _, m := range slices.Backward(marks(pieces)) {
+		value, wanted := values[m.name]
+		if !wanted {
+			continue
+		}
+		first := true
+		for i := range pieces {
+			from, to := max(m.begin, starts[i]), min(m.end, starts[i+1])
+			if from >= to {
+				continue
+			}
+			insert := ""
+			if first {
+				insert, first = value, false
+			}
+			current[i] = current[i][:from-starts[i]] + insert + current[i][to-starts[i]:]
+			dirty[i] = true
+		}
+		count++
+	}
+
+	for i, piece := range pieces {
+		if dirty[i] {
+			b.dialect.Write(piece.Node, current[i])
+		}
+	}
+	return count
+}
+
+// crossesSeparator: a mark interrupted by a break, tab or field is not a mark.
+func crossesSeparator(pieces []Piece, begin, end int) bool {
+	start := 0
+	for _, piece := range pieces {
+		next := start + len(piece.Text)
+		if piece.Node == nil && start < end && next > begin {
+			return true
+		}
+		start = next
+	}
+	return false
+}

@@ -2,7 +2,8 @@
 // interfaces, the options and the errors. To open a document use the package
 // of its format, lauda/docx or lauda/odt.
 //
-// Version 0.1 opens and saves documents without changing their content.
+// Documents can be opened, saved without losing content, read as text and
+// filled from template marks written as ${name}.
 package lauda
 
 import (
@@ -28,6 +29,15 @@ type Document interface {
 	Format() Format
 	// Parts lists the files inside the package, in their original order.
 	Parts() []string
+	// Text returns the text of the document, one paragraph per line, including
+	// headers, footers and notes.
+	Text() (string, error)
+	// Variables lists the names of the template marks ${name}, without repeats.
+	Variables() ([]string, error)
+	// SetValue fills every mark ${name} and returns how many were filled.
+	SetValue(name, value string) (int, error)
+	// SetValues fills several marks in a single pass.
+	SetValues(values map[string]string) (int, error)
 	// Part returns a copy of the content of one of those files.
 	Part(name string) ([]byte, error)
 	// Save writes the document to any destination: file, HTTP response, buffer.

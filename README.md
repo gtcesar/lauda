@@ -25,6 +25,8 @@
 
 ## 🚀 Quick start
 
+Write marks such as `${customer}` in a document made with Word or LibreOffice, then:
+
 ```go
 package main
 
@@ -35,15 +37,43 @@ import (
 )
 
 func main() {
-	doc, err := docx.Open("input.docx")
+	doc, err := docx.Open("template.docx")
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err := doc.SaveFile("output.docx"); err != nil {
+	_, err = doc.SetValues(map[string]string{
+		"customer": "Acme Ltd.",
+		"notes":    "First line\nSecond line",
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := doc.SaveFile("proposal.docx"); err != nil {
 		log.Fatal(err)
 	}
 }
 ```
+
+Try it with the included templates:
+
+```bash
+go run ./examples/fill testdata/template.docx
+go run ./examples/fill testdata/template.docx examples/output.docx cliente="Acme Ltd."
+```
+
+## 🔤 Template marks
+
+| Method | What it does |
+|---|---|
+| `Text()` | text of the document, one paragraph per line |
+| `Variables()` | names of the marks found |
+| `SetValue(name, value)` | fills every `${name}` |
+| `SetValues(map)` | fills several marks in one pass |
+
+- Marks split into several runs by the editor are found.
+- Body, headers, footers, tables, text boxes, notes and comments are covered.
+- Values are escaped; line breaks and tabs become real ones.
+- A value that looks like a mark is not filled again.
 
 ## 📦 Packages
 
@@ -58,7 +88,7 @@ func main() {
 | Version | Delivery | |
 |---|---|---|
 | 0.1 | open and save without changing content | ✅ |
-| 0.2 | read text, template marks and values | ⏳ |
+| 0.2 | read text, template marks and values | ✅ |
 | 0.3 | paragraphs, formatting and tables | |
 | 0.4 | images | |
 | 0.5 | pages, headers, footers, page numbers | |

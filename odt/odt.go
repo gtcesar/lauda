@@ -92,7 +92,9 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if !base.Package.Has(contentPart) {
 		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, contentPart)
 	}
-	return &Document{Base: base, mediaType: mediaType}, nil
+	doc := &Document{Base: base, mediaType: mediaType}
+	doc.Use(dialect{doc})
+	return doc, nil
 }
 
 // MediaType is the declared type of the document (text or template).

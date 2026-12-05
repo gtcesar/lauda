@@ -1,0 +1,164 @@
+package docx
+
+// How WordprocessingML stores text: paragraphs (w:p) made of runs (w:r) whose
+// characters live in w:t elements.
+
+import (
+	"strings"
+
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+// Elements are recognised by namespace, not by prefix: a producer may use any.
+var wordNamespaces = map[string]bool{
+	"http://schemas.openxmlformats.org/wordprocessingml/2006/main": true,
+	"http://purl.oclc.org/ooxml/wordprocessingml/main":             true,
+}
+
+const compatibilityNamespace = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+// Parts linked from the main document that also hold paragraphs, in the order
+// they are read. The suffix is common to the transitional and strict variants.
+var storyOrder = []string{"/header", "/document", "/footer", "/footnotes", "/endnotes", "/comments"}
+
+var spaces = strings.NewReplacer("\r\n", " ", "\n", " ", "\r", " ")
+
+// dialect teaches the shared text code how to read this format.
+type dialect struct{ doc *Document }
+
+// word returns the local name of a WordprocessingML element, or "".
+func word(node *xmltree.Node) string {
+	if node.Kind() != xmltree.ElementKind || !wordNamespaces[node.Namespace()] {
+		return ""
+	}
+	return node.Name().Local
+}
+
+func (d dialect) Stories() ([]string, error) {
+	rels, err := d.doc.Relationships(d.doc.mainPart)
+	if err != nil {
+		return nil, err
+	}
+	var stories []string
+	seen := map[string]bool{}
+	for _, kind := range storyOrder {
+		if kind == "/document" {
+			stories = append(stories, d.doc.mainPart)
+			continue
+		}
+		for _, r := range rels {
+			name := resolve(d.doc.mainPart, r)
+			if strings.HasSuffix(r.Type, kind) && d.doc.Package.Has(name) && !seen[name] {
+				seen[name] = true
+				stories = append(stories, name)
+			}
+		}
+	}
+	return stories, nil
+}
+
+func (dialect) IsParagraph(node *xmltree.Node) bool { return word(node) == "p" }
+
+// Deleted and moved away text of tracked changes is not part of the document.
+func (dialect) Skip(node *xmltree.Node) bool {
+	name := word(node)
+	return name == "del" || name == "moveFrom"
+}
+
+// mc:Fallback repeats a text box for programs that do not support the new form.
+func (dialect) Duplicate(node *xmltree.Node) bool {
+	return node.Name().Local == "Fallback" && node.Namespace() == compatibilityNamespace
+}
+
+func (d dialect) Pieces(paragraph *xmltree.Node) []document.Piece {
+	var pieces []document.Piece
+	var walk func(node *xmltree.Node)
+	walk = func(node *xmltree.Node) {
+		for _, child := range node.Children() {
+			if child.Kind() != xmltree.ElementKind || d.Skip(child) {
+				continue
+			}
+			switch word(child) {
+			case "p": // a paragraph inside a text box is read on its own
+			case "t":
+				for _, text := range child.Children() {
+					if text.Kind() == xmltree.TextKind {
+						// Literal line breaks in the file are only white space;
+						// real breaks are w:br elements.
+						content := spaces.Replace(text.Text())
+						pieces = append(pieces, document.Piece{Node: text, Text: content})
+					}
+				}
+			case "tab":
+				// w:tab also appears in paragraph properties, as a tab stop.
+				if word(node) == "r" {
+					pieces = append(pieces, document.Piece{Text: "\t"})
+				}
+			case "br", "cr":
+				pieces = append(pieces, document.Piece{Text: "\n"})
+			case "fldChar":
+				// The limit of a field: a mark cannot cross it.
+				pieces = append(pieces, document.Piece{Text: document.Barrier})
+			case "instrText", "rPr", "pPr":
+			default:
+				walk(child)
+			}
+		}
+	}
+	walk(paragraph)
+	return pieces
+}
+
+// Write puts the value in the w:t that holds the node. A line break or a tab
+// closes that w:t, adds w:br or w:tab and opens another one, in the same run.
+func (dialect) Write(node *xmltree.Node, value string) {
+	element := node.Parent()
+	prefix := element.Name().Prefix
+	if prefix != "" {
+		prefix += ":"
+	}
+	value = strings.ReplaceAll(strings.ReplaceAll(value, "\r\n", "\n"), "\r", "\n")
+
+	setText := func(t *xmltree.Node, text string) {
+		t.SetText(text)
+		// Without this attribute Word drops spaces at the edges.
+		if text != strings.TrimSpace(text) {
+			t.SetAttr("xml:space", "preserve")
+		}
+	}
+
+	// Without separators only the text node changes, keeping its neighbours.
+	if !strings.ContainsAny(value, "\n\t") {
+		node.SetText(value)
+		if all := element.Text(); all != strings.TrimSpace(all) {
+			element.SetAttr("xml:space", "preserve")
+		}
+		return
+	}
+
+	last := element
+	add := func(next *xmltree.Node) {
+		last.InsertAfter(next)
+		last = next
+	}
+	for {
+		cut := strings.IndexAny(value, "\n\t")
+		if cut < 0 {
+			break
+		}
+		if last == element {
+			setText(element, value[:cut])
+		} else {
+			setText(last, value[:cut])
+		}
+		separator := "br"
+		if value[cut] == '\t' {
+			separator = "tab"
+		}
+		add(xmltree.NewElement(prefix + separator))
+		add(xmltree.NewElement(prefix + "t"))
+		value = value[cut+1:]
+	}
+	setText(last, value)
+}

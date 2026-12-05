@@ -17,6 +17,7 @@ import (
 type Base struct {
 	Package *pack.Package
 	format  lauda.Format
+	dialect Dialect
 }
 
 // ReadFile loads a file, refusing it before reading if it is over the limit.
@@ -48,6 +49,9 @@ func ReadAt(r io.ReaderAt, size int64, config lauda.Config) ([]byte, error) {
 	}
 	return data, nil
 }
+
+// Use tells Base how to read the XML of the format.
+func (b *Base) Use(dialect Dialect) { b.dialect = dialect }
 
 // New opens the package. The format package checks its content afterwards.
 func New(data []byte, format lauda.Format, config lauda.Config) (Base, error) {

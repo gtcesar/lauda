@@ -96,7 +96,9 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if !mainContentTypes[strings.TrimSpace(contentType)] {
 		return nil, fmt.Errorf("%w: main document of type %q", lauda.ErrWrongFormat, contentType)
 	}
-	return &Document{Base: base, mainPart: mainPart}, nil
+	doc := &Document{Base: base, mainPart: mainPart}
+	doc.Use(dialect{doc})
+	return doc, nil
 }
 
 // MainPart is the name of the part holding the body of the document.
@@ -112,3 +114,6 @@ func (d *Document) ContentType(part string) (string, error) {
 func (d *Document) Relationships(part string) ([]Relationship, error) {
 	return d.Package.Relationships(part)
 }
+
+// resolve turns the target of a relationship into a part name.
+func resolve(source string, r Relationship) string { return pack.ResolveTarget(source, r) }
