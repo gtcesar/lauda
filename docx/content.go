@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"math"
 	"strconv"
-	"strings"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -49,12 +49,12 @@ func (b *builder) el(name string, attrs ...string) *xmltree.Node {
 
 // color validates RRGGBB. A wrong value is reported when the document is saved.
 func (b *builder) color(value string) (string, bool) {
-	value = strings.ToUpper(strings.TrimPrefix(value, "#"))
-	if _, err := strconv.ParseUint(value, 16, 32); err != nil || len(value) != 6 {
-		b.doc.Fail(fmt.Errorf("%w: colour %q", lauda.ErrInvalidStyle, value))
+	hex, err := document.Color(value)
+	if err != nil {
+		b.doc.Fail(err)
 		return "", false
 	}
-	return value, true
+	return hex, true
 }
 
 func twips(l lauda.Length) string { return strconv.Itoa(l.Twips()) }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.0 (unreleased)
+
+- `.odt` creates everything `.docx` does: text, tables, images, `SetBlock`, `SetImage`,
+  pages, sections, headers, footers, page numbers, styles, headings and lists; `odt.New`.
+- `lauda.Editor`, the interface both formats satisfy.
+
 ## 0.6.0 (unreleased)
 
 - Named paragraph and character styles: `DefineStyle`, `Styles`, `ParagraphStyle.Style` and

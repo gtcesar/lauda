@@ -1,0 +1,265 @@
+package odt
+
+// Named styles live in office:styles of styles.xml. A style has a name without
+// spaces, such as "Heading_20_1", and a display name, "Heading 1".
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+type styleEntry struct {
+	lauda.StyleInfo
+	node  *xmltree.Node
+	level int // outline level of a heading style
+}
+
+func (d *Document) styleList() ([]styleEntry, error) {
+	if !d.Package.Has(stylesName) {
+		return nil, nil
+	}
+	tree, err := d.Tree(stylesName)
+	if err != nil {
+		return nil, err
+	}
+	var list []styleEntry
+	styles := childElement(tree.Root(), "office:styles")
+	if styles == nil {
+		return nil, nil
+	}
+	for _, node := range styles.Children() {
+		if !node.Is("style:style") {
+			continue
+		}
+		family, _ := node.Attr("style:family")
+		if family != "paragraph" && family != "text" {
+			continue
+		}
+		entry := styleEntry{node: node}
+		entry.ID, _ = node.Attr("style:name")
+		if entry.Name, _ = node.Attr("style:display-name"); entry.Name == "" {
+			entry.Name = entry.ID
+		}
+		entry.Character = family == "text"
+		level, _ := node.Attr("style:default-outline-level")
+		entry.level, _ = strconv.Atoi(level)
+		list = append(list, entry)
+	}
+	return list, nil
+}
+
+// findStyle looks for a style by name and then by display name, ignoring case.
+func (d *Document) findStyle(name string, character bool) (*styleEntry, error) {
+	list, err := d.styleList()
+	if err != nil {
+		return nil, err
+	}
+	for _, matches := range []func(styleEntry) bool{
+		func(s styleEntry) bool { return s.ID == name },
+		func(s styleEntry) bool { return strings.EqualFold(s.Name, name) },
+	} {
+		for _, s := range list {
+			if s.Character == character && matches(s) {
+				return &s, nil
+			}
+		}
+	}
+	return nil, nil
+}
+
+// mustStyle is findStyle for content: a missing style is reported on Save.
+func (b *builder) mustStyle(name string, character bool) *styleEntry {
+	s, err := b.doc.findStyle(name, character)
+	if err == nil && s == nil {
+		err = fmt.Errorf("%w: %q", lauda.ErrUnknownStyle, name)
+	}
+	if err != nil {
+		b.doc.Fail(err)
+		return nil
+	}
+	return s
+}
+
+// Styles lists the paragraph and character styles of the document.
+func (d *Document) Styles() ([]lauda.StyleInfo, error) {
+	list, err := d.styleList()
+	if err != nil {
+		return nil, err
+	}
+	infos := make([]lauda.StyleInfo, len(list))
+	for i, s := range list {
+		infos[i] = s.StyleInfo
+	}
+	return infos, nil
+}
+
+// encodeName turns a display name into a style name, the way OpenDocument
+// editors do: other characters become their code between underscores.
+func encodeName(display string) string {
+	var name strings.Builder
+	for i, r := range display {
+		if unicode.IsLetter(r) || (i > 0 && (unicode.IsDigit(r) || r == '.' || r == '-')) {
+			name.WriteRune(r)
+		} else {
+			fmt.Fprintf(&name, "_%x_", r)
+		}
+	}
+	return name.String()
+}
+
+// DefineStyle stores a style in the document. A style of the same name and kind
+// is replaced and keeps its identifier.
+func (d *Document) DefineStyle(style lauda.NamedStyle) error {
+	if strings.TrimSpace(style.Name) == "" || style.Level < 0 || style.Level > 9 {
+		return fmt.Errorf("%w: empty name or level outside 0 to 9", lauda.ErrInvalidStyle)
+	}
+	b, err := d.builder(stylesName)
+	if err != nil {
+		return err
+	}
+	styles := b.child(b.root, "office:styles", rootOrder)
+	old, err := d.findStyle(style.Name, style.Character)
+	if err != nil {
+		return err
+	}
+	list, err := d.styleList()
+	if err != nil {
+		return err
+	}
+
+	family := "paragraph"
+	if style.Character {
+		family = "text"
+	}
+	id, display := "", style.Name
+	if old != nil {
+		id, display = old.ID, old.Name
+	} else {
+		id = encodeName(style.Name)
+		base := id
+		for n := 2; slices.ContainsFunc(list, func(s styleEntry) bool { return strings.EqualFold(s.ID, id) }); n++ {
+			id = base + strconv.Itoa(n)
+		}
+	}
+	node := b.el("style:style", "style:name", id, "style:family", family)
+	if display != id {
+		node.SetAttr("style:display-name", display)
+	}
+
+	reference := func(attr, target string) error {
+		switch {
+		case target == "":
+			return nil
+		case strings.EqualFold(target, style.Name):
+			node.SetAttr(attr, id)
+			return nil
+		}
+		s, err := d.findStyle(target, style.Character)
+		if err != nil {
+			return err
+		}
+		if s == nil {
+			return fmt.Errorf("%w: %q", lauda.ErrUnknownStyle, target)
+		}
+		node.SetAttr(attr, s.ID)
+		return nil
+	}
+	basedOn := style.BasedOn
+	if basedOn == "" && !style.Character && id != "Standard" {
+		basedOn = b.standard()
+	}
+	if err := reference("style:parent-style-name", basedOn); err != nil {
+		return err
+	}
+	if err := reference("style:next-style-name", style.Next); err != nil {
+		return err
+	}
+
+	paragraph, text := style.Paragraph, style.Text
+	paragraph.Style, text.Style = "", ""
+	if !style.Character {
+		if style.Level > 0 {
+			node.SetAttr("style:default-outline-level", strconv.Itoa(style.Level))
+		}
+		if props := b.paragraphProps(paragraph); len(props.Attrs()) > 0 {
+			node.Append(props)
+		}
+	}
+	if props := b.textProps(text); len(props.Attrs()) > 0 {
+		node.Append(props)
+	}
+
+	if old != nil {
+		old.node.ReplaceWith(node)
+	} else {
+		styles.Append(node)
+	}
+	d.Changed(stylesName)
+	return nil
+}
+
+// SetDefaultText sets the formatting of all text that says nothing else.
+func (d *Document) SetDefaultText(style lauda.TextStyle) error {
+	b, err := d.builder(stylesName)
+	if err != nil {
+		return err
+	}
+	styles := b.child(b.root, "office:styles", rootOrder)
+	var base *xmltree.Node
+	for _, node := range styles.Children() {
+		if family, _ := node.Attr("style:family"); node.Is("style:default-style") && family == "paragraph" {
+			base = node
+		}
+	}
+	if base == nil {
+		base = b.el("style:default-style", "style:family", "paragraph")
+		styles.Prepend(base)
+	}
+	props := b.child(base, "style:text-properties", []string{"paragraph-properties", "text-properties"})
+	style.Style = ""
+	for _, a := range b.textProps(style).Attrs() {
+		props.SetAttr(a.Name.String(), a.Value)
+	}
+	// A named font would take the place of the family just written.
+	if style.Font != "" {
+		for _, name := range []string{"style:font-name", "style:font-name-asian", "style:font-name-complex"} {
+			props.RemoveAttr(name)
+		}
+	}
+	d.Changed(stylesName)
+	return nil
+}
+
+// Sizes of the headings created by AddHeading, in points, from level 1.
+var headingSizes = [9]float64{16, 14, 13, 12, 11, 11, 11, 11, 11}
+
+// AddHeading appends a title.
+func (c *container) AddHeading(level int, text string) lauda.Paragraph {
+	if level < 1 || level > 9 {
+		c.doc.Fail(fmt.Errorf("%w: heading of level %d", lauda.ErrInvalidStyle, level))
+		return c.AddText(text)
+	}
+	name := "Heading " + strconv.Itoa(level)
+	s, err := c.doc.findStyle(name, false)
+	if err == nil && s == nil {
+		err = c.doc.DefineStyle(lauda.NamedStyle{
+			Name:      name,
+			Level:     level,
+			Paragraph: lauda.ParagraphStyle{KeepNext: true, SpaceBefore: lauda.Pt(12), SpaceAfter: lauda.Pt(6)},
+			Text:      lauda.TextStyle{Bold: true, Size: headingSizes[level-1]},
+		})
+	}
+	if err != nil {
+		c.doc.Fail(err)
+		return c.AddText(text)
+	}
+	p := c.paragraphElement(lauda.ParagraphStyle{Style: name}, level)
+	c.add(p)
+	return (&paragraph{builder: c.builder, node: p}).AddText(text)
+}

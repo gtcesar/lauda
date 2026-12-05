@@ -1,7 +1,11 @@
-// Builds a .docx from scratch with a header and footer, named styles, formatted
+// Builds a .docx or an .odt from scratch with a header and footer, named styles, formatted
 // text, tables, lists, images and a second section in landscape.
 //
+// The same code writes both formats; only the first line differs.
+//
 // Usage: go run ./examples/report examples/output-report.docx
+//
+//	go run ./examples/report examples/output-report.odt
 package main
 
 import (
@@ -11,16 +15,24 @@ import (
 	"image/png"
 	"log"
 	"os"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/docx"
+	"github.com/gtcesar/lauda/odt"
 )
 
 func main() {
 	if len(os.Args) != 2 {
-		log.Fatal("usage: report output.docx")
+		log.Fatal("usage: report output.docx|output.odt")
 	}
-	doc, err := docx.New()
+	var doc lauda.Editor
+	var err error
+	if strings.HasSuffix(os.Args[1], ".odt") {
+		doc, err = odt.New()
+	} else {
+		doc, err = docx.New()
+	}
 	if err != nil {
 		log.Fatal(err)
 	}

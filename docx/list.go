@@ -9,6 +9,7 @@ import (
 	"strconv"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -89,8 +90,8 @@ func (d *Document) newNumbering(style lauda.ListStyle) (string, error) {
 	num.Append(b.el("abstractNumId", "val", strconv.Itoa(abstractID)))
 
 	// The schema wants every w:abstractNum before the first w:num.
-	insertAfterAny(root, abstract, []string{"numPicBullet", "abstractNum"})
-	insertAfterAny(root, num, []string{"numPicBullet", "abstractNum", "num"})
+	document.InsertAfterAny(root, abstract, []string{"numPicBullet", "abstractNum"})
+	document.InsertAfterAny(root, num, []string{"numPicBullet", "abstractNum", "num"})
 	d.Changed(part)
 	return strconv.Itoa(numberID), nil
 }

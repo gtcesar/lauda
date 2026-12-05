@@ -1,0 +1,165 @@
+package odt
+
+// Tables. A merged cell says how many columns and rows it spans, and the places
+// it covers hold a table:covered-table-cell.
+
+import (
+	"strconv"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+// span is a cell from a row above that still covers the rows below it.
+type span struct{ rows, columns int }
+
+type table struct {
+	*builder
+	node       *xmltree.Node
+	borders    bool
+	columns    int
+	headerRows *xmltree.Node // table:table-header-rows, while it can still grow
+	body       bool          // an ordinary row was already added
+	pending    map[int]span  // by starting column
+}
+
+// AddTable appends a table. It needs at least one row with one cell.
+func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
+	s := document.First(style)
+	node := c.el("table:table", "table:name", c.doc.newName("Table"))
+	if s.Width > 0 {
+		align := "left"
+		switch s.Align {
+		case lauda.AlignCenter:
+			align = "center"
+		case lauda.AlignRight:
+			align = "right"
+		}
+		props := c.el("style:table-properties", "style:width", centimetres(s.Width), "table:align", align)
+		node.SetAttr("table:style-name", c.auto("table", "", []*xmltree.Node{props}))
+	}
+	c.add(node)
+	return &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
+}
+
+type row struct {
+	*builder
+	table   *table
+	node    *xmltree.Node
+	column  int
+	covered map[int]span
+}
+
+// AddRow appends a row.
+func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
+	s := document.First(style)
+	node := t.el("table:table-row")
+	props := t.el("style:table-row-properties")
+	if s.Height > 0 {
+		props.SetAttr("style:min-row-height", centimetres(s.Height))
+	}
+	if s.NoSplit {
+		props.SetAttr("fo:keep-together", "always")
+	}
+	if len(props.Attrs()) > 0 {
+		node.SetAttr("table:style-name", t.auto("table-row", "", []*xmltree.Node{props}))
+	}
+	// Only the first rows of a table can repeat on every page.
+	if s.Header && !t.body {
+		if t.headerRows == nil {
+			t.headerRows = t.el("table:table-header-rows")
+			t.node.Append(t.headerRows)
+		}
+		t.headerRows.Append(node)
+	} else {
+		t.body = true
+		t.node.Append(node)
+	}
+	t.doc.Changed(t.part)
+
+	r := &row{builder: t.builder, table: t, node: node, covered: map[int]span{}}
+	for column, s := range t.pending {
+		r.covered[column] = s
+		if s.rows--; s.rows == 0 {
+			delete(t.pending, column)
+		} else {
+			t.pending[column] = s
+		}
+	}
+	r.skipCovered()
+	return r
+}
+
+// cover marks places taken by a merged cell.
+func (r *row) cover(count int) {
+	for range count {
+		r.node.Append(r.el("table:covered-table-cell"))
+	}
+}
+
+// skipCovered fills the places taken by cells from the rows above.
+func (r *row) skipCovered() {
+	for {
+		s, ok := r.covered[r.column]
+		if !ok {
+			return
+		}
+		r.cover(s.columns)
+		r.column += s.columns
+	}
+}
+
+// AddCell appends a cell to the row.
+func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
+	s := document.First(style)
+	columns := max(s.ColSpan, 1)
+	node := r.el("table:table-cell", "office:value-type", "string")
+
+	// The padding matches the default of Word.
+	props := r.el("style:table-cell-properties", "fo:padding-left", "0.19cm", "fo:padding-right", "0.19cm")
+	if r.table.borders {
+		props.SetAttr("fo:border", "0.5pt solid #000000")
+	}
+	if s.Background != "" {
+		if color, ok := r.color(s.Background); ok {
+			props.SetAttr("fo:background-color", color)
+		}
+	}
+	vertical := map[lauda.VAlign]string{lauda.VAlignTop: "top", lauda.VAlignMiddle: "middle", lauda.VAlignBottom: "bottom"}
+	if value, ok := vertical[s.VAlign]; ok {
+		props.SetAttr("style:vertical-align", value)
+	}
+	node.SetAttr("table:style-name", r.auto("table-cell", "", []*xmltree.Node{props}))
+
+	if columns > 1 {
+		node.SetAttr("table:number-columns-spanned", strconv.Itoa(columns))
+	}
+	if s.RowSpan > 1 {
+		node.SetAttr("table:number-rows-spanned", strconv.Itoa(s.RowSpan))
+		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns}
+	}
+	placeholder := r.el("text:p")
+	node.Append(placeholder)
+	r.node.Append(node)
+	r.cover(columns - 1)
+	r.table.growColumns(r.column+columns, columns, width)
+	r.column += columns
+	r.skipCovered()
+	r.doc.Changed(r.part)
+	return &container{builder: r.builder, parent: node, placeholder: placeholder}
+}
+
+// growColumns keeps one table:table-column for every column; they come before
+// the rows.
+func (t *table) growColumns(total, spanned int, width lauda.Length) {
+	for t.columns < total {
+		column := t.el("table:table-column")
+		if width > 0 {
+			props := t.el("style:table-column-properties", "style:column-width", centimetres(width/lauda.Length(spanned)))
+			column.SetAttr("table:style-name", t.auto("table-column", "", []*xmltree.Node{props}))
+		}
+		document.InsertAfterAny(t.node, column, []string{"table-column"})
+		t.columns++
+	}
+}

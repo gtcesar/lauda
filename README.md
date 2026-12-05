@@ -75,7 +75,17 @@ go run ./examples/fill testdata/template.docx examples/output.docx cliente="Acme
 - Values are escaped; line breaks and tabs become real ones.
 - A value that looks like a mark is not filled again.
 
-## 🧱 Creating content (`.docx`)
+## 🧱 Creating content
+
+Everything from here on works the same in both formats. `lauda.Editor` is the interface
+both satisfy, so one function can write a `.docx` or an `.odt`:
+
+```go
+func report(doc lauda.Editor) error { /* ... */ }
+
+word, _ := docx.New()
+open, _ := odt.New()
+```
 
 ```go
 doc, err := docx.New() // or docx.Open an existing file
@@ -107,9 +117,9 @@ doc.SetBlock("items", func(c lauda.Container) {
 ```
 
 Cells can span columns and rows (`CellStyle{ColSpan: 2}`, `CellStyle{RowSpan: 3}`); the
-covered cells are filled in for you. Full example: `go run ./examples/report examples/output.docx`.
+covered cells are filled in for you. Full example: `go run ./examples/report examples/output.docx` (or `output.odt`).
 
-## 🖼️ Images (`.docx`)
+## 🖼️ Images
 
 PNG, JPEG and GIF, given as bytes, so they can come from disk, a database or a request.
 
@@ -132,7 +142,7 @@ A photo gallery is a table without borders built with `SetBlock`. Images are sto
 given: the library does not resize pixels or apply the EXIF orientation of a camera, so
 prepare large photos first. An image repeated many times is stored only once.
 
-## 📄 Pages, headers and footers (`.docx`)
+## 📄 Pages, headers and footers
 
 ```go
 page, err := doc.Section() // the last section, usually the only one
@@ -164,7 +174,7 @@ doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
   the footer, so repeat the page number there if you want it.
 - `doc.Sections()` lists all the sections of an existing document.
 
-## 🎨 Styles and lists (`.docx`)
+## 🎨 Styles and lists
 
 ```go
 doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 11})
@@ -190,6 +200,18 @@ steps.AddItem(1).AddText("Use the same manufacturer.")
 - Each `AddList` counts on its own; levels go from 0 to 8.
 - Formatting given directly (`Bold: true`) can turn something on, not off a style.
 
+## ↔️ Where the formats differ
+
+The code is the same; a few results are not, because the formats work differently.
+
+| Subject | `.docx` | `.odt` |
+|---|---|---|
+| Header of a new section | shared with the previous one until it gets its own | copied; later changes do not follow |
+| First and even pages | show only what you put in them | set both header and footer to be sure of the result |
+| `FirstNumber` in the first section | any time | after the section has a paragraph or table |
+| `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
+| Strict variant of the format | creation not supported | — |
+
 ## 📦 Packages
 
 | Package | What it does |
@@ -204,11 +226,11 @@ steps.AddItem(1).AddText("Use the same manufacturer.")
 |---|---|---|
 | 0.1 | open and save without changing content | ✅ |
 | 0.2 | read text, template marks and values | ✅ |
-| 0.3 | paragraphs, formatting and tables (`.docx`) | ✅ |
-| 0.4 | images (`.docx`) | ✅ |
-| 0.5 | pages, headers, footers, page numbers (`.docx`) | ✅ |
-| 0.6 | named styles and lists (`.docx`) | ✅ |
-| 0.7 | `.odt` parity for document creation | |
+| 0.3 | paragraphs, formatting and tables | ✅ |
+| 0.4 | images | ✅ |
+| 0.5 | pages, headers, footers, page numbers | ✅ |
+| 0.6 | named styles and lists | ✅ |
+| 0.7 | `.odt` parity for document creation | ✅ |
 | 0.8 | links, bookmarks, notes, table of contents | |
 | 0.9 | comments, tracked changes, content controls | |
 | 1.0 | stable API | |

@@ -1,0 +1,435 @@
+package odt
+
+// Creating paragraphs and text. In OpenDocument no formatting is written next
+// to the text: every combination becomes an "automatic style", a style without
+// a visible name, and the content points to it.
+
+import (
+	"bytes"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+const (
+	contentName = contentPart
+	stylesName  = "styles.xml"
+)
+
+// The namespaces creation needs, under the prefixes every producer uses.
+var namespaces = []struct{ prefix, uri string }{
+	{"office", "urn:oasis:names:tc:opendocument:xmlns:office:1.0"},
+	{"style", "urn:oasis:names:tc:opendocument:xmlns:style:1.0"},
+	{"text", textNamespace},
+	{"table", "urn:oasis:names:tc:opendocument:xmlns:table:1.0"},
+	{"draw", "urn:oasis:names:tc:opendocument:xmlns:drawing:1.0"},
+	{"fo", "urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0"},
+	{"svg", "urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0"},
+	{"xlink", "http://www.w3.org/1999/xlink"},
+}
+
+// The order of the sections of content.xml and styles.xml.
+var rootOrder = []string{"scripts", "font-face-decls", "styles", "automatic-styles", "master-styles", "body"}
+
+// builder creates elements for one part. Headers live in styles.xml and have
+// automatic styles of their own, apart from the ones of the body.
+type builder struct {
+	doc  *Document
+	part string
+	root *xmltree.Node
+}
+
+func (d *Document) builder(part string) (*builder, error) {
+	if part == stylesName && !d.Package.Has(stylesName) {
+		empty := `<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
+			`<office:document-styles xmlns:office="` + namespaces[0].uri + `" office:version="1.4"></office:document-styles>`
+		if err := d.Package.Set(stylesName, []byte(empty)); err != nil {
+			return nil, err
+		}
+		if err := d.Package.AddManifestEntry(stylesName, "text/xml"); err != nil {
+			return nil, err
+		}
+	}
+	tree, err := d.Tree(part)
+	if err != nil {
+		return nil, err
+	}
+	root := tree.Root()
+	for _, ns := range namespaces {
+		value, declared := root.Attr("xmlns:" + ns.prefix)
+		switch {
+		case !declared:
+			root.SetAttr("xmlns:"+ns.prefix, ns.uri)
+			d.Changed(part)
+		case value != ns.uri:
+			return nil, fmt.Errorf("%w: prefix %q in %s", lauda.ErrUnsupported, ns.prefix, part)
+		}
+	}
+	return &builder{doc: d, part: part, root: root}, nil
+}
+
+// el creates an element; names carry their prefix and attributes come in pairs.
+func (b *builder) el(name string, attrs ...string) *xmltree.Node {
+	node := xmltree.NewElement(name)
+	for i := 0; i+1 < len(attrs); i += 2 {
+		node.SetAttr(attrs[i], attrs[i+1])
+	}
+	return node
+}
+
+// childElement finds a direct child by its qualified name, such as "style:style".
+func childElement(node *xmltree.Node, name string) *xmltree.Node {
+	if node != nil {
+		for _, child := range node.Children() {
+			if child.Is(name) {
+				return child
+			}
+		}
+	}
+	return nil
+}
+
+// child finds or creates a child, placing it according to order.
+func (b *builder) child(parent *xmltree.Node, name string, order []string) *xmltree.Node {
+	if node := childElement(parent, name); node != nil {
+		return node
+	}
+	node := b.el(name)
+	local := xmltree.ParseName(name).Local
+	document.InsertAfterAny(parent, node, order[:slices.Index(order, local)+1])
+	b.doc.Changed(b.part)
+	return node
+}
+
+func (b *builder) automatic() *xmltree.Node {
+	return b.child(b.root, "office:automatic-styles", rootOrder)
+}
+
+// newName returns a name no style or object of the document uses.
+func (d *Document) newName(prefix string) string {
+	if d.names == nil {
+		d.names = map[string]bool{}
+		for _, part := range []string{contentName, stylesName} {
+			tree, err := d.Tree(part)
+			if err != nil {
+				continue
+			}
+			tree.Root().Walk(func(node *xmltree.Node) bool {
+				for _, a := range node.Attrs() {
+					if a.Name.Local == "name" {
+						d.names[a.Value] = true
+					}
+				}
+				return true
+			})
+		}
+	}
+	for n := 1; ; n++ {
+		name := prefix + strconv.Itoa(n)
+		if !d.names[name] {
+			d.names[name] = true
+			return name
+		}
+	}
+}
+
+// The prefix of the automatic style names of each family.
+var familyPrefixes = map[string]string{
+	"paragraph": "LP", "text": "LT", "table": "LTab", "table-column": "LCol",
+	"table-row": "LRow", "table-cell": "LCell",
+}
+
+// auto returns an automatic style with these properties, writing it only once.
+// parent may be empty and attrs are attributes of the style itself.
+func (b *builder) auto(family, parent string, properties []*xmltree.Node, attrs ...string) string {
+	style := b.el("style:style", "style:family", family)
+	if parent != "" {
+		style.SetAttr("style:parent-style-name", parent)
+	}
+	for i := 0; i+1 < len(attrs); i += 2 {
+		style.SetAttr(attrs[i], attrs[i+1])
+	}
+	for _, p := range properties {
+		if p != nil && len(p.Attrs()) > 0 {
+			style.Append(p)
+		}
+	}
+	key := b.part + "\x00" + string(bytes.Clone(style.Bytes()))
+	if name := b.doc.styles[key]; name != "" {
+		return name
+	}
+	name := b.doc.newName(familyPrefixes[family])
+	style.SetAttr("style:name", name)
+	b.automatic().Append(style)
+	b.doc.Changed(b.part)
+	if b.doc.styles == nil {
+		b.doc.styles = map[string]string{}
+	}
+	b.doc.styles[key] = name
+	return name
+}
+
+// centimetres writes a length as OpenDocument expects it.
+func centimetres(l lauda.Length) string {
+	text := strconv.FormatFloat(float64(l)/float64(lauda.Cm(1)), 'f', 4, 64)
+	return strings.TrimSuffix(strings.TrimRight(text, "0"), ".") + "cm"
+}
+
+// color validates RRGGBB. A wrong value is reported when the document is saved.
+func (b *builder) color(value string) (string, bool) {
+	hex, err := document.Color(value)
+	if err != nil {
+		b.doc.Fail(err)
+		return "", false
+	}
+	return "#" + hex, true
+}
+
+var alignments = map[lauda.Align]string{
+	lauda.AlignLeft: "start", lauda.AlignCenter: "center",
+	lauda.AlignRight: "end", lauda.AlignJustify: "justify",
+}
+
+func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
+	props := b.el("style:paragraph-properties")
+	if value, ok := alignments[s.Align]; ok {
+		props.SetAttr("fo:text-align", value)
+	}
+	if s.SpaceBefore != 0 {
+		props.SetAttr("fo:margin-top", centimetres(s.SpaceBefore))
+	}
+	if s.SpaceAfter != 0 {
+		props.SetAttr("fo:margin-bottom", centimetres(s.SpaceAfter))
+	}
+	if s.IndentLeft != 0 {
+		props.SetAttr("fo:margin-left", centimetres(s.IndentLeft))
+	}
+	if s.KeepNext {
+		props.SetAttr("fo:keep-with-next", "always")
+	}
+	if s.PageBreakBefore {
+		props.SetAttr("fo:break-before", "page")
+	}
+	return props
+}
+
+func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
+	props := b.el("style:text-properties")
+	// Western, Asian and complex scripts have separate attributes.
+	all := func(name, value string) {
+		props.SetAttr("fo:"+name, value)
+		props.SetAttr("style:"+name+"-asian", value)
+		props.SetAttr("style:"+name+"-complex", value)
+	}
+	if s.Font != "" {
+		family := s.Font
+		if strings.Contains(family, " ") {
+			family = "'" + family + "'"
+		}
+		props.SetAttr("fo:font-family", family)
+	}
+	if s.Size > 0 {
+		all("font-size", strconv.FormatFloat(s.Size, 'f', -1, 64)+"pt")
+	}
+	if s.Bold {
+		all("font-weight", "bold")
+	}
+	if s.Italic {
+		all("font-style", "italic")
+	}
+	if s.Underline {
+		props.SetAttr("style:text-underline-style", "solid")
+		props.SetAttr("style:text-underline-width", "auto")
+		props.SetAttr("style:text-underline-color", "font-color")
+	}
+	if s.Strike {
+		props.SetAttr("style:text-line-through-style", "solid")
+	}
+	if s.Color != "" {
+		if color, ok := b.color(s.Color); ok {
+			props.SetAttr("fo:color", color)
+		}
+	}
+	return props
+}
+
+// standard is the base paragraph style, when the document has one.
+func (b *builder) standard() string {
+	if s, err := b.doc.findStyle("Standard", false); err == nil && s != nil {
+		return s.ID
+	}
+	return ""
+}
+
+// paragraphElement creates a text:p, or a text:h for a heading style.
+func (b *builder) paragraphElement(s lauda.ParagraphStyle, level int) *xmltree.Node {
+	parent := ""
+	if s.Style != "" {
+		if found := b.mustStyle(s.Style, false); found != nil {
+			parent = found.ID
+			if level == 0 {
+				level = found.level
+			}
+		}
+	}
+	name := parent
+	if props := b.paragraphProps(s); len(props.Attrs()) > 0 {
+		base := parent
+		if base == "" {
+			base = b.standard()
+		}
+		name = b.auto("paragraph", base, []*xmltree.Node{props})
+	}
+	p := b.el("text:p")
+	if level > 0 {
+		p = b.el("text:h", "text:outline-level", strconv.Itoa(level))
+	}
+	if name != "" {
+		p.SetAttr("text:style-name", name)
+	}
+	return p
+}
+
+// textStyleName returns the style of a run, or "" when it needs none.
+func (b *builder) textStyleName(s lauda.TextStyle) string {
+	parent := ""
+	if s.Style != "" {
+		if found := b.mustStyle(s.Style, true); found != nil {
+			parent = found.ID
+		}
+	}
+	if props := b.textProps(s); len(props.Attrs()) > 0 {
+		return b.auto("text", parent, []*xmltree.Node{props})
+	}
+	return parent
+}
+
+// container is the body, a cell, a header or the place of a mark.
+type container struct {
+	*builder
+	parent      *xmltree.Node
+	before      *xmltree.Node // blocks go before this node; nil appends at the end
+	body        bool
+	placeholder *xmltree.Node // empty paragraph removed by the first block
+}
+
+var _ lauda.Container = (*container)(nil)
+
+// What the schema keeps after the content of the body.
+var epilogue = []string{"named-expressions", "database-ranges", "data-pilot-tables", "consolidation", "dde-links"}
+
+// end is the node new blocks go before, or nil.
+func (c *container) end() *xmltree.Node {
+	if !c.body {
+		return c.before
+	}
+	for _, child := range c.parent.Children() {
+		if child.Name().Prefix == "table" && slices.Contains(epilogue, child.Name().Local) {
+			return child
+		}
+	}
+	return nil
+}
+
+// last is the element a new block would follow.
+func (c *container) last() *xmltree.Node {
+	end := c.end()
+	var found *xmltree.Node
+	for _, child := range c.parent.Children() {
+		if child == end {
+			break
+		}
+		if child.Kind() == xmltree.ElementKind {
+			found = child
+		}
+	}
+	return found
+}
+
+func (c *container) add(block *xmltree.Node) {
+	if c.placeholder != nil {
+		c.placeholder.Remove()
+		c.placeholder = nil
+	}
+	// The first block of a new section takes the place of the empty paragraph
+	// that was holding its page break.
+	pending := c.doc.pending
+	takes := c.body && pending != nil && c.last() == pending && len(pending.Children()) == 0 &&
+		(block.Is("text:p") || block.Is("text:h") || block.Is("table:table"))
+	if end := c.end(); end != nil {
+		end.InsertBefore(block)
+	} else {
+		c.parent.Append(block)
+	}
+	if takes {
+		c.moveBreak(pending, block)
+		pending.Remove()
+		c.doc.pending = nil
+	}
+	c.doc.Changed(c.part)
+}
+
+// AddParagraph appends an empty paragraph.
+func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph {
+	p := c.paragraphElement(document.First(style), 0)
+	c.add(p)
+	return &paragraph{builder: c.builder, node: p}
+}
+
+// AddText appends a paragraph with one run.
+func (c *container) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
+	return c.AddParagraph().AddText(text, style...)
+}
+
+// AddImage appends a paragraph with one image.
+func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
+	return c.AddParagraph().AddImage(data, style...)
+}
+
+type paragraph struct {
+	*builder
+	node *xmltree.Node
+}
+
+// target is where a run goes: the paragraph itself, or a span with its style.
+func (p *paragraph) target(s lauda.TextStyle) *xmltree.Node {
+	name := p.textStyleName(s)
+	if name == "" {
+		return p.node
+	}
+	span := p.el("text:span", "text:style-name", name)
+	p.node.Append(span)
+	return span
+}
+
+// AddText appends a run of text to the paragraph.
+func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
+	content := xmltree.NewText("")
+	p.target(document.First(style)).Append(content)
+	// The same code that fills marks writes line breaks, tabs and spaces.
+	dialect{p.doc}.Write(content, text)
+	p.doc.Changed(p.part)
+	return p
+}
+
+// AddPageNumber appends the number of the current page.
+func (p *paragraph) AddPageNumber(style ...lauda.TextStyle) lauda.Paragraph {
+	return p.field(p.el("text:page-number", "text:select-page", "current"), document.First(style))
+}
+
+// AddPageCount appends the number of pages of the document.
+func (p *paragraph) AddPageCount(style ...lauda.TextStyle) lauda.Paragraph {
+	return p.field(p.el("text:page-count"), document.First(style))
+}
+
+func (p *paragraph) field(field *xmltree.Node, s lauda.TextStyle) lauda.Paragraph {
+	field.Append(xmltree.NewText("1")) // replaced by the editor
+	p.target(s).Append(field)
+	p.doc.Changed(p.part)
+	return p
+}

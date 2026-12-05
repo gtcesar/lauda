@@ -9,6 +9,7 @@ import (
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/pack"
+	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
 // Document is an open .odt. The embedded Base provides Format, Parts, Part,
@@ -16,10 +17,17 @@ import (
 type Document struct {
 	document.Base
 	mediaType string
+
+	names     map[string]bool         // names already taken by styles and objects
+	styles    map[string]string       // automatic styles already written
+	media     map[[32]byte]string     // images added so far, by their checksum
+	pending   *xmltree.Node           // empty paragraph that starts a new section
+	inherited map[string]bool         // headers copied from the previous section
+	distances map[string]lauda.Length // header distances asked before the header
 }
 
 // This line makes the compiler check that Document satisfies lauda.Document.
-var _ lauda.Document = (*Document)(nil)
+var _ lauda.Editor = (*Document)(nil)
 
 // ManifestEntry is one line of the manifest of the package.
 type ManifestEntry = pack.ManifestEntry

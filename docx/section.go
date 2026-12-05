@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -27,25 +28,13 @@ var sectionOrder = []string{
 	"noEndnote", "titlePg", "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings",
 }
 
-// insertAfterAny puts node after the elements named in predecessors, which are
-// the ones the schema places before it.
-func insertAfterAny(parent, node *xmltree.Node, predecessors []string) {
-	for _, child := range parent.Children() {
-		if child.Kind() == xmltree.ElementKind && !slices.Contains(predecessors, child.Name().Local) {
-			child.InsertBefore(node)
-			return
-		}
-	}
-	parent.Append(node)
-}
-
 // property returns the child of the w:sectPr, creating it in its place.
 func (s *section) property(b *builder, name string) *xmltree.Node {
 	if node := childNamed(s.node, name); node != nil {
 		return node
 	}
 	node := b.el(name)
-	insertAfterAny(s.node, node, sectionOrder[:slices.Index(sectionOrder, name)+1])
+	document.InsertAfterAny(s.node, node, sectionOrder[:slices.Index(sectionOrder, name)+1])
 	return node
 }
 
@@ -177,7 +166,7 @@ func (s *section) SetPage(style lauda.PageStyle) {
 		s.doc.Fail(err)
 		return
 	}
-	if err := checkPage(style); err != nil {
+	if err := document.CheckPage(style); err != nil {
 		s.doc.Fail(err)
 		return
 	}
@@ -241,18 +230,4 @@ func (s *section) SetPage(style lauda.PageStyle) {
 		set(s.property(b, "pgNumType"), "start", style.FirstNumber)
 	}
 	s.doc.Changed(s.doc.mainPart)
-}
-
-func checkPage(style lauda.PageStyle) error {
-	lengths := []lauda.Length{style.HeaderDistance, style.FooterDistance, style.Size.Width, style.Size.Height}
-	if m := style.Margins; m != nil {
-		lengths = append(lengths, m.Top, m.Right, m.Bottom, m.Left)
-	}
-	if slices.ContainsFunc(lengths, func(l lauda.Length) bool { return l < 0 }) || style.FirstNumber < 0 {
-		return fmt.Errorf("%w: negative page value", lauda.ErrInvalidStyle)
-	}
-	if (style.Size.Width == 0) != (style.Size.Height == 0) {
-		return fmt.Errorf("%w: paper needs width and height", lauda.ErrInvalidStyle)
-	}
-	return nil
 }

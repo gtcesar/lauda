@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -74,7 +75,7 @@ func (s *section) story(what, element, contentType string, kind lauda.PageKind) 
 		reference := b.el(what+"Reference", "type", value)
 		reference.SetAttr("xmlns:r", relationships)
 		reference.SetAttr("r:id", id)
-		insertAfterAny(s.node, reference, []string{"headerReference", "footerReference"})
+		document.InsertAfterAny(s.node, reference, []string{"headerReference", "footerReference"})
 		d.Changed(d.mainPart)
 	}
 
@@ -181,7 +182,7 @@ func (d *Document) useEvenAndOddHeaders() error {
 		return err
 	}
 	if childNamed(root, "evenAndOddHeaders") == nil {
-		insertAfterAny(root, b.el("evenAndOddHeaders"), beforeEvenAndOdd)
+		document.InsertAfterAny(root, b.el("evenAndOddHeaders"), beforeEvenAndOdd)
 		d.Changed(part)
 	}
 	return nil

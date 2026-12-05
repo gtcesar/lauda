@@ -1,5 +1,7 @@
 package pack
 
+import "github.com/gtcesar/lauda/internal/xmltree"
+
 // This file handles the .odt index: the manifest in META-INF.
 
 // ManifestName is the file list OpenDocument requires.
@@ -34,4 +36,23 @@ func (p *Package) Manifest() ([]ManifestEntry, error) {
 		entries = append(entries, e)
 	}
 	return entries, nil
+}
+
+// AddManifestEntry declares a file of the package, if it is not declared yet.
+func (p *Package) AddManifestEntry(name, mediaType string) error {
+	entries, err := p.Manifest()
+	if err != nil {
+		return err
+	}
+	for _, e := range entries {
+		if e.Path == name {
+			return nil
+		}
+	}
+	return p.edit(ManifestName, func(root *xmltree.Node) {
+		node := sibling(root, "file-entry")
+		prefix := root.Name().Prefix + ":"
+		node.SetAttr(prefix+"full-path", name)
+		node.SetAttr(prefix+"media-type", mediaType)
+	})
 }

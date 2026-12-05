@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -275,7 +276,7 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 		node := childNamed(parent, name)
 		if node == nil {
 			node = b.el(name)
-			insertAfterAny(parent, node, predecessors)
+			document.InsertAfterAny(parent, node, predecessors)
 		}
 		return node
 	}
@@ -288,7 +289,7 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 			old.ReplaceWith(property)
 			continue
 		}
-		insertAfterAny(props, property, textOrder[:slices.Index(textOrder, name)])
+		document.InsertAfterAny(props, property, textOrder[:slices.Index(textOrder, name)])
 	}
 	d.Changed(part)
 	return nil

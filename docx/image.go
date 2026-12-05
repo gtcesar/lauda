@@ -33,7 +33,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 	if _, _, err := d.builder(d.mainPart); err != nil {
 		return 0, err
 	}
-	return d.ReplaceMarks(name, func(part string, node *xmltree.Node, offset int) error {
+	return d.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
 		b, _, err := d.builder(part)
 		if err != nil {
 			return err
@@ -44,7 +44,6 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 		}
 		// A run accepts text, drawing, text: the formatting is kept for both.
 		t := node.Parent()
-		before, after := node.Text()[:offset], node.Text()[offset:]
 		dialect{d}.Write(node, before)
 		t.InsertAfter(drawing)
 		if after != "" {

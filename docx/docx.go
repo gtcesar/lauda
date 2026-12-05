@@ -120,3 +120,5 @@ func (d *Document) Relationships(part string) ([]Relationship, error) {
 
 // resolve turns the target of a relationship into a part name.
 func resolve(source string, r Relationship) string { return pack.ResolveTarget(source, r) }
+
+var _ lauda.Editor = (*Document)(nil)

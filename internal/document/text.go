@@ -192,10 +192,11 @@ func markName(name string) string {
 	return name
 }
 
-// ReplaceMarks removes every ${name} and calls place with the text node and the
-// position where the mark was, so the format can put something other than text
-// there. It returns how many marks were replaced.
-func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.Node, offset int) error) (int, error) {
+// ReplaceMarks removes every ${name} and calls place so the format can put
+// something other than text there. place receives the text node where the mark
+// starts, not yet changed, and the text that stays before and after it. It
+// returns how many marks were replaced.
+func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.Node, before, after string) error) (int, error) {
 	name = markName(name)
 	stories, err := b.stories()
 	if err != nil {
@@ -207,12 +208,12 @@ func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.N
 			// One mark at a time, reading the paragraph again, because place
 			// may change its structure.
 			for {
-				node, offset, found := b.cut(p.node, name)
+				node, before, after, found := b.cut(p.node, name)
 				if !found {
 					break
 				}
 				b.Changed(s.name)
-				if err := place(s.name, node, offset); err != nil {
+				if err := place(s.name, node, before, after); err != nil {
 					return total, err
 				}
 				if !p.duplicate {
@@ -224,11 +225,11 @@ func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.N
 	return total, nil
 }
 
-// cut deletes the last ${name} of a paragraph and tells where it started.
-func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, offset int, found bool) {
+// cut finds the last ${name} of a paragraph. It removes the part of the mark
+// that continues into other stretches and leaves the first one to the caller.
+func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, before, after string, found bool) {
 	pieces := b.dialect.Pieces(paragraph)
-	all := marks(pieces)
-	for _, m := range slices.Backward(all) {
+	for _, m := range slices.Backward(marks(pieces)) {
 		if m.name != name {
 			continue
 		}
@@ -238,15 +239,16 @@ func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, of
 			from, to := max(m.begin, start), min(m.end, end)
 			if from < to {
 				if node == nil {
-					node, offset = piece.Node, from-start
+					node, before, after = piece.Node, piece.Text[:from-start], piece.Text[to-start:]
+				} else {
+					b.dialect.Write(piece.Node, piece.Text[to-start:])
 				}
-				b.dialect.Write(piece.Node, piece.Text[:from-start]+piece.Text[to-start:])
 			}
 			start = end
 		}
-		return node, offset, true
+		return node, before, after, true
 	}
-	return nil, 0, false
+	return nil, "", "", false
 }
 
 // Mark describes a paragraph whose whole text is one mark.
