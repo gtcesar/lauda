@@ -267,6 +267,10 @@ func (r *row) Remove() error {
 func (c *container) claim(style lauda.ParagraphStyle) *paragraph {
 	node := c.placeholder
 	c.placeholder = nil
+	// What comes after the blocks already added goes after this one too.
+	if c.anchor != nil && c.anchor.After {
+		c.anchor.Node = node
+	}
 	p := &paragraph{builder: c.builder, node: node,
 		base: childNamed(childNamed(node, "pPr"), "rPr")}
 	// A named style says how the text looks.

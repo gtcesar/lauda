@@ -112,8 +112,45 @@ func (d *Document) tabsFromIndent() bool {
 	return from
 }
 
+// moveTabs shifts the tab stops of props. Without any of its own, it takes those
+// of the style of the given name, which may be empty.
+func (b *builder) moveTabs(props *xmltree.Node, name string, by lauda.Length) {
+	stops := childElement(props, "style:tab-stops")
+	if stops == nil {
+		inherited := b.inherited(name, func(style *xmltree.Node) *xmltree.Node {
+			return childElement(childElement(style, "style:paragraph-properties"), "style:tab-stops")
+		})
+		if inherited == nil {
+			return
+		}
+		stops = inherited.Clone()
+		props.Prepend(stops)
+	}
+	for _, stop := range stops.Children() {
+		if value, ok := stop.Attr("style:position"); ok {
+			stop.SetAttr("style:position", centimetres(parseLength(value)+by))
+		}
+	}
+}
+
 // indentOf is the left indent a paragraph style has, its parents included.
 func (b *builder) indentOf(name string) lauda.Length {
+	style := b.inherited(name, func(style *xmltree.Node) *xmltree.Node {
+		if _, ok := childAttr(style, "style:paragraph-properties", "fo:margin-left"); ok {
+			return style
+		}
+		return nil
+	})
+	if style == nil {
+		return 0
+	}
+	value, _ := childAttr(style, "style:paragraph-properties", "fo:margin-left")
+	return parseLength(value)
+}
+
+// inherited returns what find gives for the first style that has it, going from
+// the style of that name to its parents.
+func (b *builder) inherited(name string, find func(*xmltree.Node) *xmltree.Node) *xmltree.Node {
 	var named *xmltree.Node
 	if b.doc.core.Package.Has(stylesName) {
 		if tree, err := b.doc.core.Tree(stylesName); err == nil {
@@ -130,12 +167,12 @@ func (b *builder) indentOf(name string) lauda.Length {
 		if style == nil {
 			break
 		}
-		if value, ok := childAttr(style, "style:paragraph-properties", "fo:margin-left"); ok {
-			return parseLength(value)
+		if found := find(style); found != nil {
+			return found
 		}
 		name, _ = style.Attr("style:parent-style-name")
 	}
-	return 0
+	return nil
 }
 
 // filled reports properties that say something.

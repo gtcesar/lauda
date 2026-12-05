@@ -132,11 +132,16 @@ func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Changed(c.part)
 }
 
-// holding reports whether the placeholder is still there, empty and the last
-// element. Another reference to the same cell may have used it or added after.
+// holding reports whether the placeholder is still there and empty. In a cell
+// it also has to be the last element: another reference to the same cell may
+// have used it or added after.
 func (c *container) holding() bool {
 	if c.placeholder == nil || c.placeholder.Parent() != c.parent || !onlyProperties(c.placeholder) {
 		return false
+	}
+	// Beside a block, it was put there by this container alone.
+	if c.anchor != nil {
+		return true
 	}
 	children := c.parent.Children()
 	for i := len(children) - 1; i >= 0; i-- {

@@ -49,6 +49,11 @@
 - `SetProperties` with nothing to write creates no part.
 - In `.odt`, removing a paragraph that breaks the page keeps the break without its borders
   and background.
+- In `.docx`, what is added after a block keeps its order when a table was inserted first.
+- In `.odt`, changing only the indent of a paragraph leaves its tab stops, its own and those
+  of its style, where they were on the page.
+- In `.odt`, a paragraph with a style based on a heading style is a heading, as in a
+  `.docx`: it has a `HeadingLevel` and is in the table of contents.
 
 ## 0.20.0 — 2026-12-05
 

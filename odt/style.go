@@ -51,7 +51,32 @@ func (d *Document) styleList() ([]styleEntry, error) {
 		entry.level, _ = strconv.Atoi(level)
 		list = append(list, entry)
 	}
+	inheritLevels(list)
 	return list, nil
+}
+
+// inheritLevels gives each paragraph style that says nothing about the outline
+// the level of the nearest parent that does.
+func inheritLevels(list []styleEntry) {
+	byID := map[string]*xmltree.Node{}
+	for _, s := range list {
+		if !s.Character {
+			byID[s.ID] = s.node
+		}
+	}
+	for i := range list {
+		seen := map[*xmltree.Node]bool{}
+		for node := byID[list[i].ID]; !list[i].Character && node != nil && !seen[node]; {
+			seen[node] = true
+			// An empty level says it is not a heading.
+			if level, ok := node.Attr("style:default-outline-level"); ok {
+				list[i].level, _ = strconv.Atoi(level)
+				break
+			}
+			parent, _ := node.Attr("style:parent-style-name")
+			node = byID[parent]
+		}
+	}
 }
 
 // findStyle looks for a style by name and then by display name, ignoring case.

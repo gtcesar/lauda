@@ -384,7 +384,20 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 	if value, ok := props.Attr("fo:margin-left"); ok {
 		indent = parseLength(value)
 	}
+	before := p.indentOf(current)
 	mergeProperties(props, p.paragraphProps(wanted, indent))
+	after := p.indentOf(parent)
+	if value, ok := props.Attr("fo:margin-left"); ok {
+		after = parseLength(value)
+	}
+	// Tab stops that were not asked for stay where they are on the page.
+	if len(style.Tabs) == 0 && before != after && p.doc.tabsFromIndent() {
+		inherited := ""
+		if named == nil {
+			inherited = parent
+		}
+		p.moveTabs(props, inherited, before-after)
+	}
 	name := parent
 	if len(props.Attrs())+len(props.Children())+len(others)+len(attrs) > 0 {
 		if own == nil && parent == "" {
