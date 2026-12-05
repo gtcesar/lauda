@@ -67,7 +67,7 @@ func (p *paragraph) takesLinks() bool {
 	return true
 }
 
-func (in inliner) Place(part string, node *xmltree.Node, before, after string, content []*xmltree.Node) error {
+func (in inliner) Place(part string, node *xmltree.Node, before, after string, write document.Writer, content []*xmltree.Node) error {
 	b, _, err := in.doc.builder(part)
 	if err != nil {
 		return err
@@ -91,7 +91,7 @@ func (in inliner) Place(part string, node *xmltree.Node, before, after string, c
 		tail.Append(child)
 	}
 	if before != "" {
-		dialect{in.doc}.Write(node, before)
+		write(node, before)
 	} else {
 		t.Remove()
 	}

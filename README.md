@@ -657,6 +657,13 @@ go run ./examples/report examples/output-report.docx
 go run ./examples/report examples/output-report.odt
 ```
 
+One test checks what is written against the schemas of the two formats. It needs
+`xmllint` and the schemas, which are not in the repository, and is skipped without them:
+
+```bash
+LAUDA_DOCX_XSD=path/to/all.xsd LAUDA_ODT_RNG=path/to/OpenDocument-v1.4-schema.rng go test ./...
+```
+
 ## 📜 License
 
 [MIT](LICENSE) © Augusto César da Costa Marques

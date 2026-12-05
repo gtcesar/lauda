@@ -95,7 +95,7 @@ func (d *Document) setImage(scope *document.Scope, name string, data []byte, sty
 	if _, err := d.builder(contentName); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
 		b, err := d.builder(part)
 		if err != nil {
 			return err
@@ -104,12 +104,10 @@ func (d *Document) setImage(scope *document.Scope, name string, data []byte, sty
 		if err != nil {
 			return err
 		}
-		head, tail := xmltree.NewText(""), xmltree.NewText("")
-		for _, next := range []*xmltree.Node{head, frame, tail} {
-			node.InsertBefore(next)
-		}
-		node.Remove()
-		dialect{d}.Write(head, before)
+		tail := xmltree.NewText("")
+		node.InsertAfter(frame)
+		frame.InsertAfter(tail)
+		write(node, before)
 		dialect{d}.Write(tail, after)
 		return nil
 	})

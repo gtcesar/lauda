@@ -54,6 +54,8 @@
   of its style, where they were on the page.
 - In `.odt`, a paragraph with a style based on a heading style is a heading, as in a
   `.docx`: it has a `HeadingLevel` and is in the table of contents.
+- `SetInline` and `SetImage` no longer slow down, nor use gigabytes of memory, with
+  thousands of marks in one paragraph.
 
 ## 0.20.0 — 2026-12-05
 

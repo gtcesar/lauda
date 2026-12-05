@@ -2,6 +2,7 @@ package lauda_test
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -60,13 +61,36 @@ func TestTextFormatsInStyles(t *testing.T) {
 			}
 			doc = reopen(t, doc)
 			xml := part(t, doc, styles)
+			closing, named, defaults := "</w:style>", `<w:name w:val="%s"/>`, "</w:docDefaults>"
+			if doc.Format() == lauda.ODT {
+				closing, named, defaults = "</style:style>", `style:display-name="%s"`, "</style:default-style>"
+			}
+			// within is the text of the one block that holds the mark.
+			within := func(mark string) string {
+				for _, block := range strings.SplitAfter(xml, closing) {
+					if strings.Contains(block, mark) {
+						return block[strings.LastIndex(block, "<"+closing[2:len(closing)-1]+" "):]
+					}
+				}
+				t.Fatalf("no %s in %s", mark, xml)
+				return ""
+			}
+			before, _, _ := strings.Cut(xml, defaults)
 			for _, f := range everyTextFormat {
 				want := f.docx
 				if doc.Format() == lauda.ODT {
 					want = f.odt
 				}
-				if !strings.Contains(xml, want) {
-					t.Errorf("%s: missing %s", f.name, want)
+				mark := fmt.Sprintf(named, f.name)
+				if doc.Format() == lauda.ODT && !strings.Contains(f.name, " ") {
+					mark = `style:name="` + f.name + `"` // no display name is needed
+				}
+				if style := within(mark); !strings.Contains(style, want) {
+					t.Errorf("style %s: missing %s in %s", f.name, want, style)
+				}
+				// The later of two that exclude each other replaced the first.
+				if f.name != "superscript" && f.name != "caps" && !strings.Contains(before, want) {
+					t.Errorf("defaults: missing %s in %s", want, before)
 				}
 			}
 			// The last of the two wins, not both.

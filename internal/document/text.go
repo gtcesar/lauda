@@ -252,11 +252,15 @@ func markName(name string) string {
 	return name
 }
 
+// Writer puts a value in a text node.
+type Writer func(node *xmltree.Node, value string)
+
 // ReplaceMarks removes every ${name} and calls place so the format can put
 // something other than text there. place receives the text node where the mark
-// starts, not yet changed, and the text that stays before and after it. It
-// returns how many marks were replaced.
-func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, node *xmltree.Node, before, after string) error) (int, error) {
+// starts, not yet changed, and the text that stays before and after it. The
+// text before has to be written in that node, with write. It returns how many
+// marks were replaced.
+func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, node *xmltree.Node, before, after string, write Writer) error) (int, error) {
 	name = markName(name)
 	stories, err := b.stories(scope)
 	if err != nil {
@@ -265,15 +269,10 @@ func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, n
 	total := 0
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			// One mark at a time, reading the paragraph again, because place
-			// may change its structure.
-			for {
-				node, before, after, duplicate, found := b.cut(p.node, name)
-				if !found {
-					break
-				}
+			for c := b.cutter(p.node, name); c.left() > 0; {
+				node, before, after, write, duplicate := c.last()
 				b.Changed(s.name)
-				if err := place(s.name, node, before, after); err != nil {
+				if err := place(s.name, node, before, after, write); err != nil {
 					return total, err
 				}
 				if !p.duplicate && !duplicate {
@@ -285,33 +284,59 @@ func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, n
 	return total, nil
 }
 
-// cut finds the last ${name} of a paragraph. It removes the part of the mark
-// that continues into other stretches and leaves the first one to the caller.
-func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, before, after string, duplicate, found bool) {
-	pieces := b.dialect.Pieces(paragraph)
-	for _, m := range slices.Backward(marks(pieces)) {
-		if m.name == name {
-			node, before, after = b.split(pieces, m)
-			return node, before, after, m.duplicate, true
-		}
-	}
-	return nil, "", "", false, false
+// cutter takes the marks of one name out of a paragraph, from the last to the
+// first. The paragraph is read only once, however many marks it has: what is
+// still to be cut is always before what has changed.
+type cutter struct {
+	base   *Base
+	pieces []Piece
+	starts []int // where each piece starts in the joined text
+	marks  []mark
 }
 
-// cutAt is cut for the ${name} of a given position, counting from zero.
-func (b *Base) cutAt(paragraph *xmltree.Node, name string, index int) (node *xmltree.Node, before, after string, found bool) {
-	pieces := b.dialect.Pieces(paragraph)
-	for _, m := range marks(pieces) {
-		if m.name != name {
-			continue
-		}
-		if index == 0 {
-			node, before, after = b.split(pieces, m)
-			return node, before, after, true
-		}
-		index--
+func (b *Base) cutter(paragraph *xmltree.Node, name string) *cutter {
+	c := &cutter{base: b, pieces: b.dialect.Pieces(paragraph)}
+	c.marks = slices.DeleteFunc(marks(c.pieces), func(m mark) bool { return m.name != name })
+	if len(c.marks) == 0 {
+		return c
 	}
-	return nil, "", "", false
+	at := 0
+	for _, piece := range c.pieces {
+		c.starts = append(c.starts, at)
+		at += len(piece.Text)
+	}
+	return c
+}
+
+// left is how many marks are still there.
+func (c *cutter) left() int { return len(c.marks) }
+
+// last takes out the last mark. It removes the part of it that continues into
+// other stretches and leaves the first one, node, to the caller, who writes
+// the text before the mark with write.
+func (c *cutter) last() (node *xmltree.Node, before, after string, write Writer, duplicate bool) {
+	m := c.marks[len(c.marks)-1]
+	c.marks = c.marks[:len(c.marks)-1]
+	node, before, after = c.base.split(c.pieces, m)
+
+	// The piece where the mark starts, the last one that matters from now on.
+	i, found := slices.BinarySearch(c.starts, m.begin)
+	if !found {
+		i--
+	}
+	for len(c.pieces[i].Text) == 0 {
+		i--
+	}
+	c.pieces[i].Text = before
+	c.pieces, c.starts = c.pieces[:i+1], c.starts[:i+1]
+
+	// While another mark is in the same node, the node must stay one: writing
+	// spaces and breaks as the format wants them would split it.
+	write = c.base.dialect.Write
+	if n := len(c.marks); n > 0 && c.marks[n-1].end > c.starts[i] {
+		write = (*xmltree.Node).SetText
+	}
+	return node, before, after, write, m.duplicate
 }
 
 // split takes a mark apart from the stretches that follow the one it starts in.

@@ -38,7 +38,7 @@ func (d *Document) setImage(scope *document.Scope, name string, data []byte, sty
 	if _, _, err := d.builder(d.mainPart); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string, write document.Writer) error {
 		b, _, err := d.builder(part)
 		if err != nil {
 			return err
@@ -49,7 +49,7 @@ func (d *Document) setImage(scope *document.Scope, name string, data []byte, sty
 		}
 		// A run accepts text, drawing, text: the formatting is kept for both.
 		t := node.Parent()
-		dialect{d}.Write(node, before)
+		write(node, before)
 		t.InsertAfter(drawing)
 		if after != "" {
 			next, content := b.el("t"), xmltree.NewText("")

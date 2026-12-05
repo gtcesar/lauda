@@ -258,13 +258,22 @@ func TestMovedMergeKeepsItsLook(t *testing.T) {
 				t.Errorf("table = %q", got)
 			}
 			xml := mainXML(t, doc)
-			kept := `<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="ABCDEF"/><w:vAlign w:val="center"/>`
-			if doc.Format() == lauda.ODT {
-				kept = `<table:table-cell office:value-type="string" table:style-name="LCell`
+			if doc.Format() == lauda.DOCX {
+				kept := `<w:vMerge w:val="restart"/><w:shd w:val="clear" w:color="auto" w:fill="ABCDEF"/><w:vAlign w:val="center"/>`
+				has(t, xml, kept)
+				return
 			}
-			if !strings.Contains(xml, kept) {
-				t.Errorf("missing %s in %s", kept, xml)
+			// The look is in the style the cell with the text points to.
+			cell := xml[:strings.Index(xml, ">tall<")]
+			cell = cell[strings.LastIndex(cell, "<table:table-cell "):]
+			_, name, _ := strings.Cut(cell, `table:style-name="`)
+			name, _, _ = strings.Cut(name, `"`)
+			_, style, found := strings.Cut(xml, `style:name="`+name+`"`)
+			if !found {
+				t.Fatalf("no style %q in %s", name, xml)
 			}
+			style, _, _ = strings.Cut(style, "</style:style>")
+			has(t, style, `fo:background-color="#ABCDEF"`, `style:vertical-align="middle"`)
 		})
 	}
 }

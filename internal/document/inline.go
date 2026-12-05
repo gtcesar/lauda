@@ -22,9 +22,9 @@ type Draft struct {
 type Inliner interface {
 	// Draft puts a provisional element beside the text node where a mark starts.
 	Draft(part string, node *xmltree.Node) (Draft, error)
-	// Place puts content where a mark started. node, before and after are what
-	// ReplaceMarks gives.
-	Place(part string, node *xmltree.Node, before, after string, content []*xmltree.Node) error
+	// Place puts content where a mark started. node, before, after and write are
+	// what ReplaceMarks gives.
+	Place(part string, node *xmltree.Node, before, after string, write Writer, content []*xmltree.Node) error
 	// Discard drops what was kept elsewhere for a draft that is not used. It
 	// is called while the draft is still in the tree.
 	Discard(part string, draft *xmltree.Node) error
@@ -161,14 +161,19 @@ func (b *Base) SetInline(format Inliner, scope *Scope, name string, build func(l
 	}
 	// From the last to the first: what is inserted never comes before a mark
 	// still to be replaced, even if it looks like one.
+	var c *cutter
+	var cutting *xmltree.Node
 	for i := len(places) - 1; i >= 0; i-- {
 		p := places[i]
-		node, before, after, found := b.cutAt(p.paragraph, name, p.index)
-		if !found {
+		if p.paragraph != cutting {
+			c, cutting = b.cutter(p.paragraph, name), p.paragraph
+		}
+		if c.left() != p.index+1 {
 			return count, fmt.Errorf("%w: mark %q is no longer there", lauda.ErrInvalidReference, name)
 		}
+		node, before, after, write, _ := c.last()
 		b.Changed(p.part)
-		if err := format.Place(p.part, node, before, after, contents[i]); err != nil {
+		if err := format.Place(p.part, node, before, after, write, contents[i]); err != nil {
 			return count, err
 		}
 		if !p.duplicate {

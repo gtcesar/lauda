@@ -36,13 +36,14 @@ func (in inliner) Draft(part string, node *xmltree.Node) (document.Draft, error)
 	}, nil
 }
 
-func (in inliner) Place(_ string, node *xmltree.Node, before, after string, content []*xmltree.Node) error {
-	head, tail := xmltree.NewText(""), xmltree.NewText("")
-	for _, next := range append(append([]*xmltree.Node{head}, content...), tail) {
-		node.InsertBefore(next)
+func (in inliner) Place(_ string, node *xmltree.Node, before, after string, write document.Writer, content []*xmltree.Node) error {
+	tail := xmltree.NewText("")
+	previous := node
+	for _, next := range append(content, tail) {
+		previous.InsertAfter(next)
+		previous = next
 	}
-	node.Remove()
-	dialect{in.doc}.Write(head, before)
+	write(node, before)
 	dialect{in.doc}.Write(tail, after)
 	return nil
 }
