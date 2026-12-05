@@ -156,3 +156,32 @@ func ExampleEditor_inline() {
 	fmt.Println(text)
 	// Output: Result: Rejected (see the manual), as the standard says.
 }
+
+func ExampleContainer_blocks() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body.AddHeading(1, "Inspection")
+	body.AddText("Approved.")
+	body.AddTable().AddRow().AddCell(lauda.Cm(8)).AddText("Hoist")
+
+	for _, block := range body.Blocks() {
+		switch b := block.(type) {
+		case lauda.Paragraph:
+			fmt.Println(b.HeadingLevel(), b.Text())
+		case lauda.Table:
+			for _, row := range b.Rows() {
+				fmt.Println("row with", len(row.Cells()), "cell")
+			}
+		}
+	}
+	// Output:
+	// 1 Inspection
+	// 0 Approved.
+	// row with 1 cell
+}

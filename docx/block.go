@@ -55,7 +55,7 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 		}
 		parent := mark.Node.Parent()
 		keepPageBreak(b, mark.Node)
-		build(&container{builder: b, parent: parent, before: mark.Node})
+		build(&container{builder: b, parent: parent, before: mark.Node, place: true})
 		removeMark(b, parent, mark.Node)
 		d.core.Changed(mark.Part)
 		if !mark.Duplicate {

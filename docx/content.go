@@ -24,7 +24,9 @@ type builder struct {
 	doc    *Document
 	part   string
 	prefix string // "w:" in practically every document
-	// What was asked for and cannot go where it was asked, set by AddLink.
+	// What was asked for and cannot go where it was asked, set by AddLink and
+	// read by SetInline. Outside a draft it is reported when saving.
+	draft   bool
 	refused string
 }
 
@@ -93,6 +95,7 @@ type container struct {
 	parent      *xmltree.Node
 	before      *xmltree.Node // blocks go before this node; nil appends at the end
 	body        bool          // the body: blocks go before the last section
+	place       bool          // where a mark was: nothing to list
 	cell        bool          // cells, headers and footers end with a paragraph
 	placeholder *xmltree.Node // the empty paragraph a cell must not be without
 }

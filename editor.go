@@ -41,6 +41,11 @@ type Editor interface {
 	Sections() ([]Section, error)
 	// AddSection starts a new section on a new page.
 	AddSection(style ...PageStyle) (Section, error)
+	// Properties reads the title, author and other descriptions of the document.
+	Properties() (Properties, error)
+	// SetProperties writes the fields that are filled; an empty field keeps
+	// what the document has.
+	SetProperties(properties Properties) error
 	// DefineStyle stores a named style in the document.
 	DefineStyle(style NamedStyle) error
 	// Styles lists the styles of the document.

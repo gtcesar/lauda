@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Container.Blocks` lists the paragraphs and tables of the body, a cell, a header or a
+  footer. `Paragraph` has `Text`, `Style` and `HeadingLevel`; `Table` has `Rows` and `Row`
+  has `Cells`. New type `Block`.
+- `Properties` and `SetProperties`: title, subject, author, keywords, description and
+  dates. `.docx` and `.odt`.
+
+### Notes
+
+- A table or row obtained by walking does not take new rows or cells yet: `Save` returns
+  `ErrUnsupported`. This includes a table built a moment before and found again by
+  `Blocks`.
+
 ## 0.14.0 — 2026-12-05
 
 ### Added

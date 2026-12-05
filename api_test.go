@@ -50,7 +50,7 @@ func TestInterfacesAreSealed(t *testing.T) {
 	for _, i := range []reflect.Type{
 		reflect.TypeFor[lauda.Document](), reflect.TypeFor[lauda.Editor](), reflect.TypeFor[lauda.Container](),
 		reflect.TypeFor[lauda.Paragraph](), reflect.TypeFor[lauda.Table](), reflect.TypeFor[lauda.Row](),
-		reflect.TypeFor[lauda.Cell](), reflect.TypeFor[lauda.Section](), reflect.TypeFor[lauda.List](),
+		reflect.TypeFor[lauda.Cell](), reflect.TypeFor[lauda.Block](), reflect.TypeFor[lauda.Section](), reflect.TypeFor[lauda.List](),
 	} {
 		m, ok := i.MethodByName("Sealed")
 		if !ok || !strings.HasSuffix(m.Type.In(0).PkgPath(), "/internal/seal") {

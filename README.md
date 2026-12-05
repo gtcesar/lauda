@@ -27,7 +27,8 @@ Fill templates, write reports, review documents — one API, two formats.
 [Why](#-why) · [Install](#-install) · [Fill a template](#-fill-a-template) ·
 [Formatted text in a line](#%EF%B8%8F-formatted-text-in-a-line) ·
 [Repeat rows and blocks](#-repeat-rows-and-blocks) ·
-[Write a document](#-write-a-document) · [Images](#%EF%B8%8F-images) ·
+[Write a document](#-write-a-document) ·
+[Walk through a document](#-walk-through-a-document) · [Images](#%EF%B8%8F-images) ·
 [Pages](#-pages-headers-and-footers) · [Styles and lists](#-styles-and-lists) ·
 [Links, notes, contents](#-links-notes-and-table-of-contents) ·
 [Review and forms](#-review-and-forms) · [Errors](#%EF%B8%8F-errors) ·
@@ -231,6 +232,47 @@ A table needs at least one row, and each row a cell or a place taken by a merged
 above: `Save` returns `ErrInvalidStyle` until it does. Merged cells that overlap, and
 negative sizes or spaces, are refused with the same error.
 
+## 🔎 Walk through a document
+
+`Blocks()` lists the paragraphs and tables of the body, a cell, a header or a footer, in
+reading order:
+
+```go
+for _, block := range body.Blocks() {
+	switch b := block.(type) {
+	case lauda.Paragraph:
+		if b.HeadingLevel() == 1 && b.Text() == "Conclusion" {
+			// found it; b.Style() gives the name of its style
+		}
+	case lauda.Table:
+		for _, row := range b.Rows() {
+			for _, cell := range row.Cells() {
+				cell.Blocks() // a cell is a Container too
+			}
+		}
+	}
+}
+```
+
+- What you get takes the same calls as new content: `AddText` on a paragraph appends to it,
+  and a cell accepts anything a `Container` does.
+- Content controls, sections and lists are looked into: an item of a list shows as a
+  paragraph. Deleted text of tracked changes and the generated entries of a table of
+  contents are left out.
+- A cell merged to the right or downwards is listed once.
+- Walking changes nothing in the file.
+- **Not yet**: removing and inserting content, and new rows or cells in a table of the
+  document. Adding one is reported by `Save` with `ErrUnsupported`.
+
+The properties of the document, what editors show about it:
+
+```go
+properties, err := doc.Properties() // title, subject, author, keywords, description, dates
+err = doc.SetProperties(lauda.Properties{Title: "Inspection 042", Author: "Acme Ltd."})
+```
+
+An empty field keeps what the document has.
+
 ## 🖼️ Images
 
 PNG, JPEG and GIF, given as bytes:
@@ -432,6 +474,7 @@ enough for systems that produce reports, proposals, contracts and forms.
   and blocks;
 - create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
   links, bookmarks, notes and tables of contents;
+- walk through paragraphs and tables, and read and set the document properties;
 - add and read comments, accept or reject tracked changes;
 - fill content controls (`.docx`).
 
@@ -446,8 +489,8 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Microsoft Word**: finish the check and fix what it shows
 - [ ] **Templates**: a merged cell that grows with a repeated list (repeating rows and
   blocks, merged rows included, and formatted text in the middle of a line are done)
-- [ ] **Editing**: walk through the paragraphs and tables of an existing document, change,
-  insert and delete them; document properties
+- [ ] **Editing**: change, insert and delete paragraphs and table rows of an existing
+  document (walking through it and its properties are done)
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,
   table styles, custom numbering, columns, watermarks
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations

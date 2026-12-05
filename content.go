@@ -125,6 +125,12 @@ type ImageStyle struct {
 	Stretch bool // use exactly Width and Height, even if it distorts
 }
 
+// Block is what a Container holds: a Paragraph or a Table. Use a type switch
+// to tell them apart.
+type Block interface {
+	Sealed(seal.Token) // only lauda implements this interface
+}
+
 // Container is anything that holds blocks: the body or a table cell. Each
 // method takes the style as an optional last argument.
 type Container interface {
@@ -145,6 +151,12 @@ type Container interface {
 	// AddTOC appends a table of contents. The entries are the headings of the
 	// body, collected when the document is saved, so they may be added later.
 	AddTOC(style ...TOCStyle)
+	// Blocks lists the paragraphs and tables the container holds, in reading
+	// order. Content controls, sections and lists are looked into, so an item
+	// of a list shows as a paragraph. Deleted text of tracked changes and the
+	// generated entries of a table of contents are left out. The container
+	// given by SetBlock lists nothing.
+	Blocks() []Block
 }
 
 // Paragraph receives runs of text, each with its own formatting.
@@ -175,19 +187,34 @@ type Paragraph interface {
 	// paragraph of the comment, where its text is added. Comments are only
 	// accepted in the body.
 	AddComment(author string) Paragraph
+	// Text returns what the paragraph reads as.
+	Text() string
+	// Style returns the name of the paragraph style, or "" for the default one.
+	Style() string
+	// HeadingLevel returns 1 to 9 for a heading and 0 for anything else.
+	HeadingLevel() int
 }
 
 // Table is built row by row.
 type Table interface {
 	Sealed(seal.Token) // only lauda implements this interface
+	// AddRow works on a table being built. A table obtained from Blocks does
+	// not take new rows yet: Save returns ErrUnsupported.
 	AddRow(style ...RowStyle) Row
+	// Rows lists the rows of the table, header rows included.
+	Rows() []Row
 }
 
 // Row is built cell by cell. Columns taken by a RowSpan from above are filled
 // automatically; add only the cells that are really there.
 type Row interface {
 	Sealed(seal.Token) // only lauda implements this interface
+	// AddCell works on a row being built. A row obtained from Rows does not
+	// take new cells yet: Save returns ErrUnsupported.
 	AddCell(width Length, style ...CellStyle) Cell
+	// Cells lists the cells of the row. A place covered by a cell merged from
+	// the left or from above is not listed.
+	Cells() []Cell
 }
 
 // Cell holds blocks, like the body.

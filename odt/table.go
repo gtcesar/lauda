@@ -22,6 +22,7 @@ type table struct {
 	columns    int
 	headerRows *xmltree.Node // table:table-header-rows, while it can still grow
 	body       bool          // an ordinary row was already added
+	existing   bool          // found in the document: no new rows yet
 	pending    map[int]span  // by starting column
 	width      lauda.Length  // sum of the columns
 	unsized    bool          // a column has no width
@@ -76,14 +77,21 @@ func (t *table) align(align lauda.Align) {
 
 type row struct {
 	*builder
-	table   *table
-	node    *xmltree.Node
-	column  int
-	covered map[int]span
+	table    *table
+	node     *xmltree.Node
+	column   int
+	covered  map[int]span
+	existing bool // found in the document: no new cells yet
 }
 
 // AddRow appends a row.
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
+	if t.existing {
+		t.doc.core.Fail(fmt.Errorf("%w: new row in a table of the document", lauda.ErrUnsupported))
+		// A table that is nowhere takes the calls that follow.
+		lost := &table{builder: t.builder, node: t.el("table:table")}
+		return lost.AddRow(style...)
+	}
 	s := document.First(style)
 	node := t.el("table:table-row")
 	props := t.el("style:table-row-properties")
@@ -143,6 +151,10 @@ func (r *row) skipCovered() {
 
 // AddCell appends a cell to the row.
 func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
+	if r.existing {
+		r.doc.core.Fail(fmt.Errorf("%w: new cell in a row of the document", lauda.ErrUnsupported))
+		return &container{builder: r.builder, parent: r.el("table:table-cell")}
+	}
 	s := document.First(style)
 	columns := max(s.ColSpan, 1)
 	if err := document.CheckSpans(s); err != nil {

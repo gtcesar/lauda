@@ -334,6 +334,7 @@ type container struct {
 	parent      *xmltree.Node
 	before      *xmltree.Node // blocks go before this node; nil appends at the end
 	body        bool
+	place       bool          // where a mark was: nothing to list
 	placeholder *xmltree.Node // empty paragraph removed by the first block
 }
 

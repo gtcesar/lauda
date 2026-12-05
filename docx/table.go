@@ -25,6 +25,7 @@ type table struct {
 	*builder
 	node, grid *xmltree.Node
 	pending    map[int]span // by starting column
+	existing   bool         // found in the document: no new rows yet
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
@@ -69,14 +70,21 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 
 type row struct {
 	*builder
-	table   *table
-	node    *xmltree.Node
-	column  int          // where the next cell goes
-	covered map[int]span // columns taken by cells from above
+	table    *table
+	node     *xmltree.Node
+	column   int          // where the next cell goes
+	covered  map[int]span // columns taken by cells from above
+	existing bool         // found in the document: no new cells yet
 }
 
 // AddRow appends a row.
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
+	if t.existing {
+		t.doc.core.Fail(fmt.Errorf("%w: new row in a table of the document", lauda.ErrUnsupported))
+		// A table that is nowhere takes the calls that follow.
+		lost := &table{builder: t.builder, node: t.el("tbl"), grid: t.el("tblGrid"), pending: map[int]span{}}
+		return lost.AddRow(style...)
+	}
 	s := first(style)
 	node, props := t.el("tr"), t.el("trPr")
 	if s.NoSplit {
@@ -148,6 +156,10 @@ func (r *row) cell(width lauda.Length, columns int, merge string, s lauda.CellSt
 
 // AddCell appends a cell to the row.
 func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
+	if r.existing {
+		r.doc.core.Fail(fmt.Errorf("%w: new cell in a row of the document", lauda.ErrUnsupported))
+		return &container{builder: r.builder, parent: r.el("tc"), cell: true}
+	}
 	s := first(style)
 	columns := max(s.ColSpan, 1)
 	if err := document.CheckSpans(s); err != nil {

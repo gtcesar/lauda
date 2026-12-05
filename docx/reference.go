@@ -45,6 +45,9 @@ func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda
 	}
 	if !p.takesLinks() {
 		p.refused = "a link"
+		if !p.draft {
+			p.doc.core.Fail(fmt.Errorf("%w: a link cannot go in this paragraph", lauda.ErrUnsupported))
+		}
 		return p
 	}
 	s := first(style)

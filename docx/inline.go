@@ -41,6 +41,7 @@ func (in inliner) Draft(part string, node *xmltree.Node) (document.Draft, error)
 	if run == nil || run.Parent() == nil {
 		return document.Draft{}, fmt.Errorf("%w: mark outside a run of text", lauda.ErrUnsupported)
 	}
+	b.draft = true
 	// Beside the run, so that the builder sees where it is. It never stays.
 	draft := b.el("smartTag")
 	run.InsertAfter(draft)

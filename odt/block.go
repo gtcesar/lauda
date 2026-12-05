@@ -71,13 +71,13 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 		// A paragraph that starts a page or a section stays, empty, and the
 		// content follows it.
 		if b.breakOf(mark.Node) != "" || b.breaksBefore(mark.Node) {
-			after := &container{builder: b, parent: parent, before: nextSibling(mark.Node)}
+			after := &container{builder: b, parent: parent, before: nextSibling(mark.Node), place: true}
 			for _, child := range mark.Node.Children() {
 				child.Remove()
 			}
 			build(after)
 		} else {
-			build(&container{builder: b, parent: parent, before: mark.Node})
+			build(&container{builder: b, parent: parent, before: mark.Node, place: true})
 			mark.Node.Remove()
 		}
 		d.core.Changed(mark.Part)
