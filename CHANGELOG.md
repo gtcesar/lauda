@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `ParagraphStyle` has `IndentRight`, `IndentFirstLine` (negative for a hanging indent),
+  `LineSpacing`, `Tabs`, `Borders` and `Background`. `.docx` and `.odt`.
+- The types `Tab`, `TabAlign`, `TabLeader`, `Border` and `Borders`, and `AllBorders`.
+
+### Changed
+
+- **Breaking:** with the list of tab stops, `ParagraphStyle` and `NamedStyle` can no longer
+  be compared with `==`.
+
 ## 0.18.0 — 2026-12-05
 
 ### Added

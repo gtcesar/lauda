@@ -96,14 +96,69 @@ type TextStyle struct {
 	SmallCaps bool
 }
 
+// TabAlign says how text sits at a tab stop.
+type TabAlign int
+
+const (
+	TabLeft    TabAlign = iota // the text starts at the stop
+	TabCenter                  // the text is centred on it
+	TabRight                   // the text ends at it
+	TabDecimal                 // the decimal separator sits on it, to line up numbers
+)
+
+// TabLeader fills the space before a tab stop.
+type TabLeader int
+
+const (
+	LeaderNone TabLeader = iota
+	LeaderDots
+	LeaderDashes
+	LeaderLine
+)
+
+// Tab is a tab stop: where the text after a "\t" goes.
+type Tab struct {
+	Position Length // from the left margin of the page
+	Align    TabAlign
+	Leader   TabLeader
+	// Separator is what TabDecimal lines up in a .odt, "." if zero. A .docx
+	// follows the language of the editor.
+	Separator rune
+}
+
+// Border is a line on one side of a paragraph. Giving only the Width or only
+// the Color is enough: the line is then black, or half a point wide.
+type Border struct {
+	Width Length // from Pt(0.25) to Pt(12)
+	Color string // RRGGBB
+	None  bool   // no line, even if a named style draws one
+}
+
+// Borders are the lines around something, side by side. A side left at zero
+// stays as the document says.
+type Borders struct {
+	Top, Bottom, Left, Right Border
+}
+
+// AllBorders is the same line on the four sides.
+func AllBorders(b Border) Borders { return Borders{Top: b, Bottom: b, Left: b, Right: b} }
+
 // ParagraphStyle formats a whole paragraph.
 type ParagraphStyle struct {
-	Style           string // name of a paragraph style of the document
-	Align           Align
-	SpaceBefore     Length
-	SpaceAfter      Length
-	IndentLeft      Length
-	KeepNext        bool // stay on the same page as the next paragraph
+	Style       string // name of a paragraph style of the document
+	Align       Align
+	SpaceBefore Length
+	SpaceAfter  Length
+	IndentLeft  Length
+	IndentRight Length
+	// IndentFirstLine moves the first line in relation to the others. A
+	// negative value leaves it to the left of them (a hanging indent).
+	IndentFirstLine Length
+	LineSpacing     float64 // in lines: 1 is single, 1.5, 2 is double
+	Tabs            []Tab
+	Borders         Borders
+	Background      string // colour behind the paragraph, RRGGBB
+	KeepNext        bool   // stay on the same page as the next paragraph
 	PageBreakBefore bool
 }
 

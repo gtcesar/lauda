@@ -164,8 +164,12 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 	if s.PageBreakBefore {
 		props.Append(b.el("pageBreakBefore"))
 	}
+	b.decoration(props, s)
+	if len(s.Tabs) > 0 {
+		props.Append(b.tabStops(s.Tabs))
+	}
 	// Only what was asked: a zero written here would override the named style.
-	if s.SpaceBefore != 0 || s.SpaceAfter != 0 {
+	if s.SpaceBefore != 0 || s.SpaceAfter != 0 || s.LineSpacing != 0 {
 		spacing := b.el("spacing")
 		if s.SpaceBefore != 0 {
 			spacing.SetAttr(b.prefix+"before", twips(s.SpaceBefore))
@@ -173,10 +177,27 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 		if s.SpaceAfter != 0 {
 			spacing.SetAttr(b.prefix+"after", twips(s.SpaceAfter))
 		}
+		if s.LineSpacing != 0 {
+			// 240 is one line.
+			spacing.SetAttr(b.prefix+"line", strconv.Itoa(int(math.Round(s.LineSpacing*240))))
+			spacing.SetAttr(b.prefix+"lineRule", "auto")
+		}
 		props.Append(spacing)
 	}
-	if s.IndentLeft != 0 {
-		props.Append(b.el("ind", "left", twips(s.IndentLeft)))
+	if s.IndentLeft != 0 || s.IndentRight != 0 || s.IndentFirstLine != 0 {
+		indent := b.el("ind")
+		if s.IndentLeft != 0 {
+			indent.SetAttr(b.prefix+"left", twips(s.IndentLeft))
+		}
+		if s.IndentRight != 0 {
+			indent.SetAttr(b.prefix+"right", twips(s.IndentRight))
+		}
+		if s.IndentFirstLine > 0 {
+			indent.SetAttr(b.prefix+"firstLine", twips(s.IndentFirstLine))
+		} else if s.IndentFirstLine < 0 {
+			indent.SetAttr(b.prefix+"hanging", twips(-s.IndentFirstLine))
+		}
+		props.Append(indent)
 	}
 	if value, ok := alignments[s.Align]; ok {
 		props.Append(b.el("jc", "val", value))

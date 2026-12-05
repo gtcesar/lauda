@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"fmt"
 	"github.com/gtcesar/lauda/internal/seal"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -206,7 +207,9 @@ var alignments = map[lauda.Align]string{
 	lauda.AlignRight: "end", lauda.AlignJustify: "justify",
 }
 
-func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
+// paragraphProps builds the properties of a style. indent is the left indent
+// already in effect, which the tab stops are counted from.
+func (b *builder) paragraphProps(s lauda.ParagraphStyle, indent lauda.Length) *xmltree.Node {
 	props := b.el("style:paragraph-properties")
 	if err := document.CheckParagraph(s); err != nil {
 		b.doc.core.Fail(err)
@@ -223,6 +226,20 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 	}
 	if s.IndentLeft != 0 {
 		props.SetAttr("fo:margin-left", centimetres(s.IndentLeft))
+		indent = s.IndentLeft
+	}
+	if s.IndentRight != 0 {
+		props.SetAttr("fo:margin-right", centimetres(s.IndentRight))
+	}
+	if s.IndentFirstLine != 0 {
+		props.SetAttr("fo:text-indent", centimetres(s.IndentFirstLine))
+	}
+	if s.LineSpacing != 0 {
+		props.SetAttr("fo:line-height", strconv.Itoa(int(math.Round(s.LineSpacing*100)))+"%")
+	}
+	b.decoration(props, s)
+	if len(s.Tabs) > 0 {
+		props.Append(b.tabStops(s.Tabs, indent))
 	}
 	if s.KeepNext {
 		props.SetAttr("fo:keep-with-next", "always")
@@ -317,11 +334,11 @@ func (b *builder) paragraphElement(s lauda.ParagraphStyle, level int) *xmltree.N
 		}
 	}
 	name := parent
-	if props := b.paragraphProps(s); len(props.Attrs()) > 0 {
-		base := parent
-		if base == "" {
-			base = b.standard()
-		}
+	base := parent
+	if base == "" {
+		base = b.standard()
+	}
+	if props := b.paragraphProps(s, b.indentOf(base)); filled(props) {
 		name = b.auto("paragraph", base, []*xmltree.Node{props})
 	}
 	p := b.el("text:p")

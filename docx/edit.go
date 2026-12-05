@@ -266,9 +266,12 @@ var paragraphOrder = []string{
 
 // Attributes that would win over the one just set.
 var overrides = map[string][]string{
-	"before": {"beforeLines", "beforeAutospacing"},
-	"after":  {"afterLines", "afterAutospacing"},
-	"left":   {"start", "startChars", "leftChars"},
+	"before":    {"beforeLines", "beforeAutospacing"},
+	"after":     {"afterLines", "afterAutospacing"},
+	"left":      {"start", "startChars", "leftChars"},
+	"right":     {"end", "endChars", "rightChars"},
+	"firstLine": {"hanging", "firstLineChars", "hangingChars"},
+	"hanging":   {"firstLine", "firstLineChars", "hangingChars"},
 }
 
 // SetStyle changes the formatting of the paragraph. See lauda.Paragraph.
@@ -304,6 +307,8 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 				}
 				old.SetAttr(a.Name.String(), a.Value)
 			}
+		case name == "pBdr":
+			mergeBorders(old, next)
 		default:
 			old.ReplaceWith(next)
 		}

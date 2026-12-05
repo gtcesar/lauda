@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -318,7 +319,7 @@ func (c *container) claim(style lauda.ParagraphStyle) *paragraph {
 	if style.Style != "" {
 		p.spans = nil // a named style says how the text looks
 	}
-	if style != (lauda.ParagraphStyle{}) {
+	if !document.Unstyled(style) {
 		if err := p.SetStyle(style); err != nil {
 			c.doc.core.Fail(err)
 		}

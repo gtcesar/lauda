@@ -4,6 +4,7 @@ package document
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -82,12 +83,75 @@ func CheckText(style lauda.TextStyle) error {
 	return nil
 }
 
+// Limits of Word for the width of a border and for the spacing of lines.
+const (
+	minBorder   = lauda.Length(3_175)   // a quarter of a point
+	maxBorder   = lauda.Length(152_400) // 12 points
+	maxSpacing  = 132
+	defaultLine = lauda.Length(6_350) // half a point
+)
+
 // CheckParagraph refuses formatting of a paragraph that cannot be written.
 func CheckParagraph(style lauda.ParagraphStyle) error {
+	refuse := func(format string, args ...any) error {
+		return fmt.Errorf("%w: "+format, append([]any{lauda.ErrInvalidStyle}, args...)...)
+	}
 	if style.SpaceBefore < 0 || style.SpaceAfter < 0 {
-		return fmt.Errorf("%w: negative space around a paragraph", lauda.ErrInvalidStyle)
+		return refuse("negative space around a paragraph")
+	}
+	if !(style.LineSpacing >= 0 && style.LineSpacing <= maxSpacing) {
+		return refuse("line spacing %v", style.LineSpacing)
+	}
+	for _, tab := range style.Tabs {
+		switch {
+		case tab.Position <= 0:
+			return refuse("tab stop without a position")
+		case tab.Align < lauda.TabLeft || tab.Align > lauda.TabDecimal:
+			return refuse("tab alignment %d", tab.Align)
+		case tab.Leader < lauda.LeaderNone || tab.Leader > lauda.LeaderLine:
+			return refuse("tab leader %d", tab.Leader)
+		}
+	}
+	b := style.Borders
+	for _, border := range []lauda.Border{b.Top, b.Bottom, b.Left, b.Right} {
+		if err := checkBorder(border); err != nil {
+			return err
+		}
+	}
+	if style.Background != "" {
+		if _, err := Color(style.Background); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+func checkBorder(b lauda.Border) error {
+	switch {
+	case b.None && (b.Width != 0 || b.Color != ""):
+		return fmt.Errorf("%w: a border that is none and has a line", lauda.ErrInvalidStyle)
+	case b.Width != 0 && (b.Width < minBorder || b.Width > maxBorder):
+		return fmt.Errorf("%w: border width outside 0.25 to 12 points", lauda.ErrInvalidStyle)
+	case b.Color != "":
+		_, err := Color(b.Color)
+		return err
+	}
+	return nil
+}
+
+// Line completes a border that is to be drawn: half a point and black when not
+// said. The colour is empty for black.
+func Line(b lauda.Border) (width lauda.Length, color string) {
+	if width = b.Width; width == 0 {
+		width = defaultLine
+	}
+	color, _ = Color(b.Color)
+	return width, color
+}
+
+// Unstyled reports a paragraph style that asks for nothing.
+func Unstyled(style lauda.ParagraphStyle) bool {
+	return reflect.ValueOf(style).IsZero()
 }
 
 // CheckNamed refuses the formatting of a named style before anything changes.

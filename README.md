@@ -246,6 +246,40 @@ p.AddText(" total", lauda.TextStyle{SmallCaps: true})        // or Caps
 
 A style only says what it turns on: it cannot switch off what a named style already sets.
 
+### Formatting paragraphs
+
+`lauda.ParagraphStyle` has the alignment, the space before and after, and:
+
+```go
+body.AddParagraph(lauda.ParagraphStyle{
+	IndentLeft:      lauda.Cm(1.5),
+	IndentFirstLine: lauda.Cm(-1.5), // negative: a hanging indent
+	LineSpacing:     1.5,            // in lines
+}).AddText("1.\tFirst clause of the contract.")
+
+// Columns made with tabs; positions are counted from the left margin of the page.
+columns := lauda.ParagraphStyle{Tabs: []lauda.Tab{
+	{Position: lauda.Cm(11), Align: lauda.TabRight, Leader: lauda.LeaderDots},
+	{Position: lauda.Cm(15), Align: lauda.TabDecimal, Separator: ','},
+}}
+body.AddParagraph(columns).AddText("Inspection\t3 un\t1.250,50")
+
+// A box around the paragraph. Each side of lauda.Borders can also be set alone.
+body.AddParagraph(lauda.ParagraphStyle{
+	Borders:    lauda.AllBorders(lauda.Border{Width: lauda.Pt(1), Color: "1565C0"}),
+	Background: "E3F2FD",
+}).AddText("Read before signing.")
+```
+
+`Border{None: true}` removes a line, even one that a named style draws. Consecutive
+paragraphs with the same borders are shown in a single box. The separator of a decimal tab
+is only used in `.odt`; in a `.docx` it follows the language of the editor. A `.odt` may
+store tab positions in relation to the indent: Lauda converts them with the indent the
+paragraph has at that moment.
+
+Word for the web shows a decimal tab as a left one. For amounts that always have the same
+number of decimal places, `TabRight` looks the same everywhere.
+
 ## 🔎 Walk through a document
 
 `Blocks()` lists the paragraphs and tables of the body, a cell, a header or a footer, in
@@ -581,9 +615,9 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Editing**: insert a row between others, insert and remove columns, read and change
   the formatting of each stretch of text (walking through a document, changing its
   paragraphs, tables and rows, and its properties are done)
-- [ ] **Formatting**: paragraph indents, line spacing, tab stops, borders and background;
-  borders and margins of cells; then table styles, custom numbering, columns, watermarks
-  (superscript, subscript, small caps and the background of text are done)
+- [ ] **Formatting**: borders and margins of cells; then table styles, custom numbering,
+  columns, watermarks (text formats, paragraph indents, line spacing, tab stops, borders
+  and background are done)
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations
 - [ ] **Forms and review**: check boxes and picture controls, creating controls, recording
   tracked changes, replies to comments, document protection

@@ -322,7 +322,7 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 	if err != nil {
 		return err
 	}
-	if style == (lauda.ParagraphStyle{}) {
+	if document.Unstyled(style) {
 		return nil
 	}
 
@@ -345,7 +345,6 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 
 	wanted := style
 	wanted.Style = ""
-	changes := p.paragraphProps(wanted)
 	props := p.el("style:paragraph-properties")
 	var others []*xmltree.Node
 	var attrs []string
@@ -366,10 +365,12 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 			}
 		}
 	}
-	for _, a := range changes.Attrs() {
-		props.SetAttr(a.Name.String(), a.Value)
+	// The indent the tab stops are counted from: the one the paragraph has now.
+	indent := p.indentOf(parent)
+	if value, ok := props.Attr("fo:margin-left"); ok {
+		indent = parseLength(value)
 	}
-
+	mergeProperties(props, p.paragraphProps(wanted, indent))
 	name := parent
 	if len(props.Attrs())+len(props.Children())+len(others)+len(attrs) > 0 {
 		if own == nil && parent == "" {

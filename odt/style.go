@@ -202,7 +202,8 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 		if style.Level > 0 {
 			node.SetAttr("style:default-outline-level", strconv.Itoa(style.Level))
 		}
-		if props := b.paragraphProps(paragraph); len(props.Attrs()) > 0 {
+		parent, _ := node.Attr("style:parent-style-name")
+		if props := b.paragraphProps(paragraph, b.indentOf(parent)); filled(props) {
 			node.Append(props)
 		}
 	}
