@@ -37,7 +37,7 @@ func (d *Document) stylesPart(create bool) (string, error) {
 
 // linkedPart finds a part the main one has only once, such as the styles.
 func (d *Document) linkedPart(name, contentType string, create bool) (string, error) {
-	rels, err := d.Relationships(d.mainPart)
+	rels, err := d.core.Package.Relationships(d.mainPart)
 	if err != nil {
 		return "", err
 	}

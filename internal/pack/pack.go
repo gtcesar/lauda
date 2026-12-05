@@ -12,6 +12,8 @@ import (
 	"hash/crc32"
 	"io"
 	"strings"
+
+	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
 var (
@@ -75,11 +77,18 @@ type entry struct {
 	name    string
 	source  *zip.File // original; nil if the part is new or was replaced
 	content []byte    // used when source is nil
+
+	// Only for index files, see index.go.
+	tree   *xmltree.Document // parsed form, kept while editing
+	edited bool              // the tree is ahead of the content
+	links  *links            // relationships already read
+	listed map[string]bool   // paths the manifest declares
 }
 
 // Package is the open package, in the original file order.
 type Package struct {
 	entries []*entry
+	byName  map[string]*entry // by name in lower case: no two differ only in case
 	limits  Limits
 	fold    bool // names do not tell upper from lower case
 }
@@ -142,7 +151,7 @@ func Open(data []byte, limits Limits) (*Package, error) {
 		if total += int64(size); total > limits.MaxTotalSize {
 			return nil, fmt.Errorf("%w: total content", ErrTooLarge)
 		}
-		p.entries = append(p.entries, &entry{name: file.Name, source: file})
+		p.add(&entry{name: file.Name, source: file})
 	}
 	return p, nil
 }
@@ -171,21 +180,25 @@ func (p *Package) Names() []string {
 	return names
 }
 
-func (p *Package) find(name string) *entry {
-	for _, e := range p.entries {
-		if e.name == name {
-			return e
-		}
+// add appends a new entry.
+func (p *Package) add(e *entry) {
+	if p.byName == nil {
+		p.byName = map[string]*entry{}
 	}
-	if p.fold {
-		for _, e := range p.entries {
-			if strings.EqualFold(e.name, name) {
-				return e
-			}
-		}
+	p.entries = append(p.entries, e)
+	p.byName[strings.ToLower(e.name)] = e
+}
+
+func (p *Package) find(name string) *entry {
+	if e := p.byName[strings.ToLower(name)]; e != nil && (p.fold || e.name == name) {
+		return e
 	}
 	return nil
 }
+
+// Taken reports whether a part has this name, whatever the case: a new part
+// cannot use it.
+func (p *Package) Taken(name string) bool { return p.byName[strings.ToLower(name)] != nil }
 
 // Has reports whether the part exists.
 func (p *Package) Has(name string) bool { return p.find(name) != nil }
@@ -196,6 +209,7 @@ func (p *Package) Read(name string) ([]byte, error) {
 	if e == nil {
 		return nil, fmt.Errorf("%w: %q", ErrPartNotFound, name)
 	}
+	e.sync()
 	if e.source == nil {
 		return bytes.Clone(e.content), nil
 	}
@@ -220,15 +234,14 @@ func (p *Package) Set(name string, content []byte) error {
 		return fmt.Errorf("%w: %q", ErrUnsafeName, name)
 	}
 	if e := p.find(name); e != nil {
+		e.forget()
 		e.source, e.content = nil, bytes.Clone(content)
 		return nil
 	}
-	for _, e := range p.entries {
-		if strings.EqualFold(e.name, name) {
-			return fmt.Errorf("%w: %q already exists as %q", ErrUnsafeName, name, e.name)
-		}
+	if e := p.byName[strings.ToLower(name)]; e != nil {
+		return fmt.Errorf("%w: %q already exists as %q", ErrUnsafeName, name, e.name)
 	}
-	p.entries = append(p.entries, &entry{name: name, content: bytes.Clone(content)})
+	p.add(&entry{name: name, content: bytes.Clone(content)})
 	return nil
 }
 
@@ -248,6 +261,7 @@ func (p *Package) Write(w io.Writer) error {
 		if e.name == mimetypeName {
 			continue
 		}
+		e.sync()
 		if e.source != nil {
 			// Copy carries the already compressed bytes and the original header.
 			if err := zw.Copy(e.source); err != nil {

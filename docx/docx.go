@@ -4,6 +4,7 @@ package docx
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/gtcesar/lauda"
@@ -20,6 +21,7 @@ type Document struct {
 	mainPart string
 
 	media     map[[32]byte]string // images added so far, by their checksum
+	images    map[string]int      // last number of a picture file, by extension
 	drawingID int                 // last id used by a drawing; 0 before looking
 
 	bookmarks  map[string]bool // names of the bookmarks; nil before looking
@@ -124,7 +126,8 @@ func (d *Document) ContentType(part string) (string, error) {
 // Relationships lists the links of a part. An empty name gives the links of
 // the package itself.
 func (d *Document) Relationships(part string) ([]Relationship, error) {
-	return d.core.Package.Relationships(part)
+	rels, err := d.core.Package.Relationships(part)
+	return slices.Clone(rels), err
 }
 
 // resolve turns the target of a relationship into a part name.

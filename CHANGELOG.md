@@ -38,6 +38,9 @@
 - The table of contents takes the page width of its section as it is when saving.
 - Comment dates without a time zone are read as local time.
 - Breaking: bookmark names that differ only in case are refused.
+- Adding many links or pictures no longer costs the square of their number: the index
+  files of the package stay in memory while the document is edited. 2000 links in a
+  `.docx` went from 12 s and 14 GB allocated to 13 ms and 32 MB.
 
 ## 0.10.0 — 2026-12-05
 

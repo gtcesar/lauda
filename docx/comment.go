@@ -159,7 +159,7 @@ func (d *Document) RemoveComments() (int, error) {
 		d.core.Changed(part)
 	}
 	// Newer versions of Word keep extra data about each comment in other parts.
-	rels, err := d.Relationships(d.mainPart)
+	rels, err := d.core.Package.Relationships(d.mainPart)
 	if err != nil {
 		return 0, err
 	}

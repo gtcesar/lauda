@@ -6,7 +6,6 @@ package odt
 import (
 	"crypto/sha256"
 	"fmt"
-	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -30,13 +29,13 @@ func (d *Document) store(picture document.Picture) (string, error) {
 	if name := d.media[sum]; name != "" {
 		return name, nil
 	}
-	used := map[string]bool{}
-	for _, existing := range d.core.Package.Names() {
-		used[strings.ToLower(existing)] = true
+	if d.images == nil {
+		d.images = map[string]int{}
 	}
 	name := ""
-	for n := 1; name == "" || used[strings.ToLower(name)]; n++ {
-		name = fmt.Sprintf("Pictures/image%d.%s", n, picture.Extension)
+	for name == "" || d.core.Package.Taken(name) {
+		d.images[picture.Extension]++
+		name = fmt.Sprintf("Pictures/image%d.%s", d.images[picture.Extension], picture.Extension)
 	}
 	if err := d.core.Package.Set(name, picture.Data); err != nil {
 		return "", err

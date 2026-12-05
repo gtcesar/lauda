@@ -127,7 +127,7 @@ func (s *section) referenced(element, kind string) (string, error) {
 		if found != kind {
 			continue
 		}
-		rels, err := s.doc.Relationships(s.doc.mainPart)
+		rels, err := s.doc.core.Package.Relationships(s.doc.mainPart)
 		if err != nil {
 			return "", err
 		}
@@ -144,17 +144,13 @@ func (s *section) referenced(element, kind string) (string, error) {
 // newPart adds a part beside the main one: name.xml for the kinds a document
 // has only once, and name1.xml, name2.xml... for the others.
 func (d *Document) newPart(name, contentType, content string) (string, error) {
-	used := map[string]bool{}
-	for _, existing := range d.core.Package.Names() {
-		used[strings.ToLower(existing)] = true
-	}
 	folder := path.Dir(d.mainPart)
 	part := ""
 	once := slices.Contains([]string{settingsType, stylesType, numberingType, footnotesType, endnotesType, commentsType}, contentType)
-	if once && !used[strings.ToLower(path.Join(folder, name+".xml"))] {
+	if once && !d.core.Package.Taken(path.Join(folder, name+".xml")) {
 		part = path.Join(folder, name+".xml")
 	}
-	for n := 1; part == "" || used[strings.ToLower(part)]; n++ {
+	for n := 1; part == "" || d.core.Package.Taken(part); n++ {
 		part = path.Join(folder, fmt.Sprintf("%s%d.xml", name, n))
 	}
 	if err := d.core.Package.Set(part, []byte(content)); err != nil {

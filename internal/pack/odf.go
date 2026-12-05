@@ -16,7 +16,7 @@ type ManifestEntry struct {
 
 // Manifest reads the declared file list.
 func (p *Package) Manifest() ([]ManifestEntry, error) {
-	root, err := p.parseXML(ManifestName)
+	root, err := p.tree(ManifestName)
 	if err != nil {
 		return nil, err
 	}
@@ -40,15 +40,25 @@ func (p *Package) Manifest() ([]ManifestEntry, error) {
 
 // AddManifestEntry declares a file of the package, if it is not declared yet.
 func (p *Package) AddManifestEntry(name, mediaType string) error {
-	entries, err := p.Manifest()
-	if err != nil {
-		return err
+	var listed map[string]bool
+	if e := p.find(ManifestName); e != nil {
+		listed = e.listed
 	}
-	for _, e := range entries {
-		if e.Path == name {
-			return nil
+	if listed == nil {
+		entries, err := p.Manifest()
+		if err != nil {
+			return err
 		}
+		listed = map[string]bool{}
+		for _, e := range entries {
+			listed[e.Path] = true
+		}
+		p.find(ManifestName).listed = listed
 	}
+	if listed[name] {
+		return nil
+	}
+	listed[name] = true
 	return p.edit(ManifestName, func(root *xmltree.Node) {
 		node := sibling(root, "file-entry")
 		prefix := root.Name().Prefix + ":"

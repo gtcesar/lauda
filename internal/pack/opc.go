@@ -1,7 +1,6 @@
 package pack
 
 import (
-	"fmt"
 	"path"
 	"strconv"
 	"strings"
@@ -23,19 +22,6 @@ type Relationship struct {
 	External bool
 }
 
-// parseXML reads a part as a tree, naming the part if it fails.
-func (p *Package) parseXML(name string) (*xmltree.Node, error) {
-	data, err := p.Read(name)
-	if err != nil {
-		return nil, err
-	}
-	doc, err := xmltree.Parse(data)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", name, err)
-	}
-	return doc.Root(), nil
-}
-
 // children returns the child elements with a local name, whatever the prefix.
 func children(node *xmltree.Node, local string) []*xmltree.Node {
 	var found []*xmltree.Node
@@ -50,7 +36,7 @@ func children(node *xmltree.Node, local string) []*xmltree.Node {
 // ContentType tells the type of a part. A declaration by name (Override)
 // wins over one by extension (Default).
 func (p *Package) ContentType(name string) (string, error) {
-	root, err := p.parseXML(ContentTypesName)
+	root, err := p.tree(ContentTypesName)
 	if err != nil {
 		return "", err
 	}
@@ -78,18 +64,39 @@ func relationshipsName(source string) string {
 	return dir + "_rels/" + file + ".rels"
 }
 
-// Relationships lists the links of a part. With an empty source, the package links.
-// A part without a .rels file simply has no links.
-func (p *Package) Relationships(source string) ([]Relationship, error) {
+// links is what is known of one relationships file.
+type links struct {
+	list []Relationship
+	ids  map[Relationship]string // id of each link, by everything but the id
+	used map[string]bool
+	next int // no number below it is free
+}
+
+func (l *links) add(r Relationship) {
+	l.list = append(l.list, r)
+	l.used[r.ID] = true
+	key := r
+	key.ID = ""
+	if _, ok := l.ids[key]; !ok {
+		l.ids[key] = r.ID
+	}
+}
+
+// links reads the relationships of a part once; nil if it has none.
+func (p *Package) links(source string) (*links, error) {
 	name := relationshipsName(source)
-	if !p.Has(name) {
+	e := p.find(name)
+	if e == nil {
 		return nil, nil
 	}
-	root, err := p.parseXML(name)
+	if e.links != nil {
+		return e.links, nil
+	}
+	root, err := p.tree(name)
 	if err != nil {
 		return nil, err
 	}
-	var rels []Relationship
+	l := &links{ids: map[Relationship]string{}, used: map[string]bool{}, next: 1}
 	for _, node := range children(root, "Relationship") {
 		var r Relationship
 		r.ID, _ = node.Attr("Id")
@@ -97,9 +104,21 @@ func (p *Package) Relationships(source string) ([]Relationship, error) {
 		r.Target, _ = node.Attr("Target")
 		mode, _ := node.Attr("TargetMode")
 		r.External = mode == "External"
-		rels = append(rels, r)
+		l.add(r)
 	}
-	return rels, nil
+	e.links = l
+	return l, nil
+}
+
+// Relationships lists the links of a part. With an empty source, the package
+// links. A part without a .rels file simply has no links. The list is shared:
+// copy it before changing it.
+func (p *Package) Relationships(source string) ([]Relationship, error) {
+	l, err := p.links(source)
+	if l == nil {
+		return nil, err
+	}
+	return l.list[:len(l.list):len(l.list)], nil
 }
 
 // ResolveTarget turns the target of a relationship into a part name.
@@ -121,28 +140,6 @@ func ResolveTarget(source string, r Relationship) string {
 
 const relationshipsNamespace = "http://schemas.openxmlformats.org/package/2006/relationships"
 
-// edit parses a part, lets change modify the tree and writes it back.
-func (p *Package) edit(name string, change func(root *xmltree.Node)) error {
-	data, err := p.Read(name)
-	if err != nil {
-		return err
-	}
-	doc, err := xmltree.Parse(data)
-	if err != nil {
-		return fmt.Errorf("%s: %w", name, err)
-	}
-	change(doc.Root())
-	return p.Set(name, doc.Bytes())
-}
-
-// sibling creates a child element with the same prefix as its parent.
-func sibling(parent *xmltree.Node, local string) *xmltree.Node {
-	name := xmltree.Name{Prefix: parent.Name().Prefix, Local: local}
-	node := xmltree.NewElement(name.String())
-	parent.Append(node)
-	return node
-}
-
 // AddRelationship links source to a target inside the package and returns the
 // id of the link. A link that already exists is reused.
 func (p *Package) AddRelationship(source, kind, target string) (string, error) {
@@ -155,23 +152,6 @@ func (p *Package) AddExternalRelationship(source, kind, address string) (string,
 }
 
 func (p *Package) relate(source, kind, target string, external bool) (string, error) {
-	existing, err := p.Relationships(source)
-	if err != nil {
-		return "", err
-	}
-	used := map[string]bool{}
-	for _, r := range existing {
-		if r.Type == kind && r.Target == target && r.External == external {
-			return r.ID, nil
-		}
-		used[r.ID] = true
-	}
-	number := 1
-	for used["rId"+strconv.Itoa(number)] {
-		number++
-	}
-	id := "rId" + strconv.Itoa(number)
-
 	name := relationshipsName(source)
 	if !p.Has(name) {
 		empty := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
@@ -180,20 +160,37 @@ func (p *Package) relate(source, kind, target string, external bool) (string, er
 			return "", err
 		}
 	}
-	return id, p.edit(name, func(root *xmltree.Node) {
+	l, err := p.links(source)
+	if err != nil {
+		return "", err
+	}
+	r := Relationship{Type: kind, Target: target, External: external}
+	if id, ok := l.ids[r]; ok {
+		return id, nil
+	}
+	for l.used["rId"+strconv.Itoa(l.next)] {
+		l.next++
+	}
+	r.ID = "rId" + strconv.Itoa(l.next)
+	err = p.edit(name, func(root *xmltree.Node) {
 		node := sibling(root, "Relationship")
-		node.SetAttr("Id", id)
+		node.SetAttr("Id", r.ID)
 		node.SetAttr("Type", kind)
 		node.SetAttr("Target", target)
 		if external {
 			node.SetAttr("TargetMode", "External")
 		}
 	})
+	if err != nil {
+		return "", err
+	}
+	l.add(r)
+	return r.ID, nil
 }
 
 // AddDefaultType declares the type of an extension, if it is not declared yet.
 func (p *Package) AddDefaultType(extension, contentType string) error {
-	root, err := p.parseXML(ContentTypesName)
+	root, err := p.tree(ContentTypesName)
 	if err != nil {
 		return err
 	}

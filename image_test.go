@@ -175,3 +175,12 @@ func TestGalleryInThePlaceOfAMark(t *testing.T) {
 		t.Error(xml)
 	}
 }
+
+func pngBytes(t *testing.T, img image.Image) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}

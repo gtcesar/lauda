@@ -37,7 +37,7 @@ func word(node *xmltree.Node) string {
 }
 
 func (d dialect) Stories() ([]string, error) {
-	rels, err := d.doc.Relationships(d.doc.mainPart)
+	rels, err := d.doc.core.Package.Relationships(d.doc.mainPart)
 	if err != nil {
 		return nil, err
 	}

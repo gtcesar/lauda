@@ -10,7 +10,6 @@ import (
 	"path"
 	"slices"
 	"strconv"
-	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -116,13 +115,13 @@ func (d *Document) store(source string, picture document.Picture) (id, name stri
 	sum := sha256.Sum256(picture.Data)
 	name = d.media[sum]
 	if name == "" {
-		used := map[string]bool{}
-		for _, existing := range d.core.Package.Names() {
-			used[strings.ToLower(existing)] = true
+		if d.images == nil {
+			d.images = map[string]int{}
 		}
 		folder := path.Join(path.Dir(d.mainPart), "media")
-		for n := 1; name == "" || used[strings.ToLower(name)]; n++ {
-			name = fmt.Sprintf("%s/image%d.%s", folder, n, picture.Extension)
+		for name == "" || d.core.Package.Taken(name) {
+			d.images[picture.Extension]++
+			name = fmt.Sprintf("%s/image%d.%s", folder, d.images[picture.Extension], picture.Extension)
 		}
 		if err := d.core.Package.Set(name, picture.Data); err != nil {
 			return "", "", err

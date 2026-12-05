@@ -21,6 +21,8 @@ type Document struct {
 	mediaType string
 
 	names     map[string]bool         // names already taken by styles and objects
+	lastName  map[string]int          // last number given for each prefix of name
+	images    map[string]int          // last number of a picture file, by extension
 	styles    map[string]string       // automatic styles already written
 	media     map[[32]byte]string     // images added so far, by their checksum
 	pending   *xmltree.Node           // empty paragraph that starts a new section

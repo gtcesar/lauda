@@ -131,8 +131,13 @@ func (d *Document) newName(prefix string) string {
 			})
 		}
 	}
-	for n := 1; ; n++ {
-		name := prefix + strconv.Itoa(n)
+	// Names are never given back, so the search goes on from the last one.
+	if d.lastName == nil {
+		d.lastName = map[string]int{}
+	}
+	for {
+		d.lastName[prefix]++
+		name := prefix + strconv.Itoa(d.lastName[prefix])
 		if !d.names[name] {
 			d.names[name] = true
 			return name
