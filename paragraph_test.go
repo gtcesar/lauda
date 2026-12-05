@@ -184,3 +184,28 @@ func TestTabsFromMargin(t *testing.T) {
 	template(t, doc).AddParagraph(lauda.ParagraphStyle{IndentLeft: lauda.Cm(2), Tabs: []lauda.Tab{{Position: lauda.Cm(5)}}})
 	has(t, part(t, doc, "content.xml"), `style:position="5cm"`)
 }
+
+func TestParagraphKeeping(t *testing.T) {
+	keep := lauda.ParagraphStyle{KeepLines: true, WidowControl: true, ContextualSpacing: true}
+	wanted := map[lauda.Format][]string{
+		lauda.DOCX: {`<w:keepLines/>`, `<w:widowControl/>`, `<w:contextualSpacing/>`},
+		lauda.ODT:  {`fo:keep-together="always"`, `fo:widows="2"`, `fo:orphans="2"`, `style:contextual-spacing="true"`},
+	}
+	for name, doc := range blankEditors(t) {
+		t.Run(name, func(t *testing.T) {
+			template(t, doc).AddParagraph(keep).AddText("added")
+			changed := template(t, doc).AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter})
+			changed.AddText("changed")
+			if err := changed.SetStyle(keep); err != nil {
+				t.Fatal(err)
+			}
+			xml := mainXML(t, reopen(t, doc))
+			has(t, xml, wanted[doc.Format()]...)
+			for _, want := range wanted[doc.Format()] {
+				if doc.Format() == lauda.DOCX && strings.Count(xml, want) != 2 {
+					t.Errorf("%s: %s", want, xml)
+				}
+			}
+		})
+	}
+}

@@ -5,6 +5,7 @@ package document
 import (
 	"fmt"
 	"reflect"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -61,6 +62,19 @@ func CheckPage(style lauda.PageStyle) error {
 // Largest font size accepted, in points: the limit of Word.
 const maxSize = 1638
 
+// The limit of Word for the space between letters: 1584 points.
+const maxLetterSpacing = lauda.Length(20_116_800)
+
+// A language and, optionally, a country: "pt-BR", "en".
+var language = regexp.MustCompile(`^[A-Za-z]{2,3}(-([A-Za-z]{2}|[0-9]{3}))?$`)
+
+// Language splits a language already checked into its code and its country, "" if
+// none, in the usual case of each.
+func Language(value string) (code, country string) {
+	code, country, _ = strings.Cut(value, "-")
+	return strings.ToLower(code), strings.ToUpper(country)
+}
+
 // CheckText refuses formatting of text that cannot be written.
 func CheckText(style lauda.TextStyle) error {
 	// "!(a && b)" also catches NaN, which fails every comparison.
@@ -79,6 +93,18 @@ func CheckText(style lauda.TextStyle) error {
 	}
 	if style.Caps && style.SmallCaps {
 		return fmt.Errorf("%w: caps and small caps together", lauda.ErrInvalidStyle)
+	}
+	if style.Strike && style.DoubleStrike {
+		return fmt.Errorf("%w: single and double strike together", lauda.ErrInvalidStyle)
+	}
+	if style.UnderlineStyle < lauda.UnderlineSingle || style.UnderlineStyle > lauda.UnderlineWords {
+		return fmt.Errorf("%w: underline style %d", lauda.ErrInvalidStyle, style.UnderlineStyle)
+	}
+	if style.LetterSpacing < -maxLetterSpacing || style.LetterSpacing > maxLetterSpacing {
+		return fmt.Errorf("%w: letter spacing outside 1584 points", lauda.ErrInvalidStyle)
+	}
+	if style.Language != "" && !language.MatchString(style.Language) {
+		return fmt.Errorf("%w: language %q", lauda.ErrInvalidStyle, style.Language)
 	}
 	return nil
 }

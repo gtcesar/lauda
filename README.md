@@ -246,7 +246,16 @@ p := body.AddText("Area: 20 m")
 p.AddText("2", lauda.TextStyle{Position: lauda.Superscript}) // or lauda.Subscript
 p.AddText(" overdue", lauda.TextStyle{Background: "FFFF00"}) // colour behind the text
 p.AddText(" total", lauda.TextStyle{SmallCaps: true})        // or Caps
+p.AddText(" late", lauda.TextStyle{UnderlineStyle: lauda.UnderlineWavy})
+p.AddText(" old price", lauda.TextStyle{DoubleStrike: true})
+p.AddText(" T I T L E", lauda.TextStyle{LetterSpacing: lauda.Pt(2)})
+p.AddText(" internal code", lauda.TextStyle{Hidden: true})
+p.AddText(" colour", lauda.TextStyle{Language: "en-GB"}) // for spelling and hyphens
 ```
+
+The underlines are single, double, thick, dotted, dashed, wavy and only under the words.
+Hidden text is not shown nor printed, but it is in the file and `Text()` reads it: it is
+not a way to keep a secret.
 
 A style only says what it turns on: it cannot switch off what a named style already sets.
 
@@ -274,6 +283,10 @@ body.AddParagraph(lauda.ParagraphStyle{
 	Background: "E3F2FD",
 }).AddText("Read before signing.")
 ```
+
+`KeepNext`, `KeepLines`, `WidowControl` and `PageBreakBefore` say how a paragraph is
+spread over pages, and `ContextualSpacing` leaves out the space between paragraphs of the
+same style.
 
 `Border{None: true}` removes a line, even one that a named style draws. Consecutive
 paragraphs with the same borders are shown in a single box. The separator of a decimal tab

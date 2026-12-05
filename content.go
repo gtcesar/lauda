@@ -94,7 +94,30 @@ type TextStyle struct {
 	// as smaller capitals. The text itself does not change. Only one of them.
 	Caps      bool
 	SmallCaps bool
+	// UnderlineStyle draws another kind of line and underlines by itself,
+	// without Underline.
+	UnderlineStyle UnderlineStyle
+	DoubleStrike   bool // instead of Strike
+	// LetterSpacing opens the space between letters; a negative value closes it.
+	LetterSpacing Length
+	Hidden        bool // not shown nor printed; Text still reads it
+	// Language of text in Latin script, such as "pt-BR" or "en", which editors
+	// use to check spelling and to break words.
+	Language string
 }
+
+// UnderlineStyle is the kind of line under text.
+type UnderlineStyle int
+
+const (
+	UnderlineSingle UnderlineStyle = iota // the one of Underline
+	UnderlineDouble
+	UnderlineThick
+	UnderlineDotted
+	UnderlineDashed
+	UnderlineWavy
+	UnderlineWords // under the words, not the spaces
+)
 
 // TabAlign says how text sits at a tab stop.
 type TabAlign int
@@ -160,6 +183,13 @@ type ParagraphStyle struct {
 	Background      string // colour behind the paragraph, RRGGBB
 	KeepNext        bool   // stay on the same page as the next paragraph
 	PageBreakBefore bool
+	KeepLines       bool // do not split the paragraph between pages
+	// WidowControl keeps at least two lines together at the top and at the
+	// bottom of a page.
+	WidowControl bool
+	// ContextualSpacing leaves out the space between paragraphs of the same
+	// style, as in a list.
+	ContextualSpacing bool
 }
 
 // TableStyle formats a table.

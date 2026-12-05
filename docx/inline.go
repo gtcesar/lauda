@@ -147,6 +147,7 @@ func (in inliner) inherit(base *xmltree.Node, content []*xmltree.Node) error {
 // Properties that would hide, or contradict, the one set.
 var rivals = map[string][]string{
 	"caps": {"smallCaps"}, "smallCaps": {"caps"},
+	"strike": {"dstrike"}, "dstrike": {"strike"},
 	"shd": {"highlight"}, // the highlighter covers the shading
 }
 

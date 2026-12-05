@@ -247,6 +247,16 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle, indent lauda.Length) *x
 	if s.PageBreakBefore {
 		props.SetAttr("fo:break-before", "page")
 	}
+	if s.KeepLines {
+		props.SetAttr("fo:keep-together", "always")
+	}
+	if s.WidowControl {
+		props.SetAttr("fo:widows", "2")
+		props.SetAttr("fo:orphans", "2")
+	}
+	if s.ContextualSpacing {
+		props.SetAttr("style:contextual-spacing", "true")
+	}
 	return props
 }
 
@@ -278,13 +288,45 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	if s.Italic {
 		all("font-style", "italic")
 	}
-	if s.Underline {
-		props.SetAttr("style:text-underline-style", "solid")
-		props.SetAttr("style:text-underline-width", "auto")
+	if s.Underline || s.UnderlineStyle != lauda.UnderlineSingle {
+		line, width := "solid", "auto"
+		switch s.UnderlineStyle {
+		case lauda.UnderlineDouble:
+			props.SetAttr("style:text-underline-type", "double")
+		case lauda.UnderlineThick:
+			width = "bold"
+		case lauda.UnderlineDotted:
+			line = "dotted"
+		case lauda.UnderlineDashed:
+			line = "dash"
+		case lauda.UnderlineWavy:
+			line = "wave"
+		case lauda.UnderlineWords:
+			props.SetAttr("style:text-underline-mode", "skip-white-space")
+		}
+		props.SetAttr("style:text-underline-style", line)
+		props.SetAttr("style:text-underline-width", width)
 		props.SetAttr("style:text-underline-color", "font-color")
 	}
-	if s.Strike {
+	if s.Strike || s.DoubleStrike {
 		props.SetAttr("style:text-line-through-style", "solid")
+	}
+	if s.DoubleStrike {
+		props.SetAttr("style:text-line-through-type", "double")
+	}
+	if s.LetterSpacing != 0 {
+		props.SetAttr("fo:letter-spacing", centimetres(s.LetterSpacing))
+	}
+	if s.Hidden {
+		props.SetAttr("text:display", "none")
+	}
+	if s.Language != "" {
+		code, country := document.Language(s.Language)
+		if country == "" {
+			country = "none"
+		}
+		props.SetAttr("fo:language", code)
+		props.SetAttr("fo:country", country)
 	}
 	if s.Color != "" {
 		if color, ok := b.color(s.Color); ok {

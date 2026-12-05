@@ -35,10 +35,18 @@ func everything(t *testing.T, doc lauda.Editor) {
 		Tabs:       []lauda.Tab{{Position: lauda.Cm(5), Align: lauda.TabDecimal, Leader: lauda.LeaderDots}},
 		Borders:    lauda.AllBorders(lauda.Border{Color: "C00000"}),
 		Background: "EEEEEE",
+		KeepNext:   true, KeepLines: true, PageBreakBefore: true, WidowControl: true, ContextualSpacing: true,
 	})
 	for _, f := range everyTextFormat {
 		paragraph.AddText(f.name, f.style)
 	}
+	for underline := range lauda.UnderlineWords + 1 {
+		paragraph.AddText("u", lauda.TextStyle{Underline: true, UnderlineStyle: underline, Italic: true, Color: "000000", Size: 9})
+	}
+	paragraph.AddText("all", lauda.TextStyle{
+		Bold: true, SmallCaps: true, DoubleStrike: true, Hidden: true, Color: "000000", LetterSpacing: lauda.Pt(2),
+		Size: 12, UnderlineStyle: lauda.UnderlineDouble, Background: "FFFF00", Position: lauda.Superscript, Language: "en",
+	})
 	paragraph.AddLink("#mark", "link").AddBookmark("mark").AddPageNumber().AddImage(picture)
 	paragraph.AddComment("Ana").AddText("a comment")
 	paragraph.AddFootnote().AddText("a note")

@@ -182,8 +182,14 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 	if s.KeepNext {
 		props.Append(b.el("keepNext"))
 	}
+	if s.KeepLines {
+		props.Append(b.el("keepLines"))
+	}
 	if s.PageBreakBefore {
 		props.Append(b.el("pageBreakBefore"))
+	}
+	if s.WidowControl {
+		props.Append(b.el("widowControl"))
 	}
 	b.decoration(props, s)
 	if len(s.Tabs) > 0 {
@@ -220,6 +226,9 @@ func (b *builder) paragraphProps(s lauda.ParagraphStyle) *xmltree.Node {
 		}
 		props.Append(indent)
 	}
+	if s.ContextualSpacing {
+		props.Append(b.el("contextualSpacing"))
+	}
 	if value, ok := alignments[s.Align]; ok {
 		props.Append(b.el("jc", "val", value))
 	}
@@ -250,6 +259,13 @@ func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 }
 
 // textProps builds the w:rPr of a style, in the order of the schema.
+// The names Word gives to the lines under text.
+var underlines = map[lauda.UnderlineStyle]string{
+	lauda.UnderlineSingle: "single", lauda.UnderlineDouble: "double", lauda.UnderlineThick: "thick",
+	lauda.UnderlineDotted: "dotted", lauda.UnderlineDashed: "dash", lauda.UnderlineWavy: "wave",
+	lauda.UnderlineWords: "words",
+}
+
 func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	props := b.el("rPr")
 	if err := document.CheckText(s); err != nil {
@@ -282,18 +298,27 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	if s.Strike {
 		props.Append(b.el("strike"))
 	}
+	if s.DoubleStrike {
+		props.Append(b.el("dstrike"))
+	}
+	if s.Hidden {
+		props.Append(b.el("vanish"))
+	}
 	if s.Color != "" {
 		if color, ok := b.color(s.Color); ok {
 			props.Append(b.el("color", "val", color))
 		}
+	}
+	if s.LetterSpacing != 0 {
+		props.Append(b.el("spacing", "val", twips(s.LetterSpacing)))
 	}
 	if s.Size > 0 {
 		half := strconv.Itoa(int(math.Round(s.Size * 2))) // sizes are in half points
 		props.Append(b.el("sz", "val", half))
 		props.Append(b.el("szCs", "val", half))
 	}
-	if s.Underline {
-		props.Append(b.el("u", "val", "single"))
+	if s.Underline || s.UnderlineStyle != lauda.UnderlineSingle {
+		props.Append(b.el("u", "val", underlines[s.UnderlineStyle]))
 	}
 	// Shading takes any colour; the highlighter of Word has only sixteen.
 	if s.Background != "" {
@@ -306,6 +331,13 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 		props.Append(b.el("vertAlign", "val", "superscript"))
 	case lauda.Subscript:
 		props.Append(b.el("vertAlign", "val", "subscript"))
+	}
+	if s.Language != "" {
+		code, country := document.Language(s.Language)
+		if country != "" {
+			code += "-" + country
+		}
+		props.Append(b.el("lang", "val", code))
 	}
 	return props
 }

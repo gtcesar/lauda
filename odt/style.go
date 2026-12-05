@@ -309,6 +309,14 @@ func (d *Document) SetDefaultText(style lauda.TextStyle) error {
 	if style.SmallCaps {
 		props.RemoveAttr("fo:text-transform")
 	}
+	// A line is described by several attributes: those of the old one go.
+	if style.Underline || style.UnderlineStyle != lauda.UnderlineSingle {
+		props.RemoveAttr("style:text-underline-type")
+		props.RemoveAttr("style:text-underline-mode")
+	}
+	if style.Strike {
+		props.RemoveAttr("style:text-line-through-type")
+	}
 	for _, a := range b.textProps(style).Attrs() {
 		props.SetAttr(a.Name.String(), a.Value)
 	}

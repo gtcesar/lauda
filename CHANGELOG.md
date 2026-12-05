@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `TextStyle`: `UnderlineStyle` (double, thick, dotted, dashed, wavy, words only),
+  `DoubleStrike`, `LetterSpacing`, `Hidden` and `Language`.
+- `ParagraphStyle`: `KeepLines`, `WidowControl` and `ContextualSpacing`.
+
 ## 0.21.0 — 2026-12-05
 
 ### Changed
