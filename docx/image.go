@@ -25,6 +25,11 @@ const defaultTextWidth = 16 * 360_000 // 16 cm
 // it, and returns how many marks were replaced. It works in the body, headers,
 // footers and notes. The data may be PNG, JPEG or GIF.
 func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle) (int, error) {
+	return d.setImage(nil, name, data, style)
+}
+
+// setImage is SetImage in the whole document or in a scope.
+func (d *Document) setImage(scope *document.Scope, name string, data []byte, style []lauda.ImageStyle) (int, error) {
 	picture, size, err := d.picture(data, first(style))
 	if err != nil {
 		return 0, err
@@ -33,7 +38,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 	if _, _, err := d.builder(d.mainPart); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string) error {
 		b, _, err := d.builder(part)
 		if err != nil {
 			return err

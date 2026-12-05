@@ -3,7 +3,8 @@
 // of its format, github.com/gtcesar/lauda/docx or .../odt.
 //
 // Documents can be opened, saved without losing content, read as text and
-// filled from template marks written as ${name}. Paragraphs, tables, images,
+// filled from template marks written as ${name}, with rows and blocks repeated for
+// the items of a list. Paragraphs, tables, images,
 // styles, lists, headers, footers, links, notes, comments and tables of contents
 // can be created through Editor. Tracked changes can be accepted or rejected.
 package lauda

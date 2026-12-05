@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -28,7 +29,12 @@ func (d *Document) Body() (lauda.Container, error) {
 // If one of those paragraphs also holds something that would be lost, such as a
 // picture, a note or a comment, it returns ErrUnsupported and changes nothing.
 func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, error) {
-	marks, err := d.core.Alone(name)
+	return d.setBlock(nil, name, build)
+}
+
+// setBlock is SetBlock in the whole document or in a scope.
+func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda.Container)) (int, error) {
+	marks, err := d.core.Alone(scope, name)
 	if err != nil {
 		return 0, err
 	}
@@ -142,8 +148,11 @@ func removeMark(b *builder, parent, paragraph *xmltree.Node) {
 	parent.Append(b.el("p"))
 }
 
-// childNamed finds a direct child element by its local name.
+// childNamed finds a direct child element by its local name; nil has none.
 func childNamed(node *xmltree.Node, name string) *xmltree.Node {
+	if node == nil {
+		return nil
+	}
 	for _, child := range node.Children() {
 		if child.Kind() == xmltree.ElementKind && child.Name().Local == name {
 			return child

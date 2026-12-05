@@ -91,3 +91,42 @@ func ExampleDocument_changes() {
 	// Beth Sample thirty
 	// 12 changes accepted
 }
+
+// A row of a template repeated for each item of a list, and a block that is
+// shown only in some cases. In a template made in Word or LibreOffice the marks
+// are typed in the document.
+func ExampleEditor_repeat() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	row := body.AddTable(lauda.TableStyle{Borders: true}).AddRow()
+	row.AddCell(lauda.Cm(8)).AddText("${item.name}")
+	row.AddCell(lauda.Cm(4)).AddText("${item.result}")
+	body.AddText("${remarks}")
+	body.AddText("There are rejected items.")
+	body.AddText("${/remarks}")
+
+	items := [][2]string{{"Hoist", "Approved"}, {"Swivel eye", "Approved"}}
+	_, err = doc.RepeatRow("item.name", len(items), func(i int, row lauda.Fragment) error {
+		_, err := row.SetValues(map[string]string{"item.name": items[i][0], "item.result": items[i][1]})
+		return err
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+	// Nothing was rejected: zero times removes the block.
+	if _, err := doc.RepeatBlock("remarks", 0, nil); err != nil {
+		log.Fatal(err)
+	}
+	text, err := doc.Text()
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Printf("%q\n", text)
+	// Output: "Hoist\nApproved\nSwivel eye\nApproved"
+}

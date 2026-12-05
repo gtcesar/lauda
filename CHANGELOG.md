@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+
+- `RepeatRow` repeats a table row of a template for each item of a list, and
+  `RepeatBlock` what is between `${name}` and `${/name}`. Zero times removes it. Each copy
+  is filled through a `Fragment`. `.docx` and `.odt`.
+
 ### Fixes
 
 - `.docx`: the text of new tables no longer touches the borders. Cells get the left and

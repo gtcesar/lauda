@@ -82,6 +82,11 @@ func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 // SetImage replaces every mark ${name} with the image, keeping the text around
 // it, and returns how many marks were replaced.
 func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle) (int, error) {
+	return d.setImage(nil, name, data, style)
+}
+
+// setImage is SetImage in the whole document or in a scope.
+func (d *Document) setImage(scope *document.Scope, name string, data []byte, style []lauda.ImageStyle) (int, error) {
 	picture, size, err := d.picture(data, document.First(style))
 	if err != nil {
 		return 0, err
@@ -89,7 +94,7 @@ func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle)
 	if _, err := d.builder(contentName); err != nil {
 		return 0, err
 	}
-	return d.core.ReplaceMarks(name, func(part string, node *xmltree.Node, before, after string) error {
+	return d.core.ReplaceMarks(scope, name, func(part string, node *xmltree.Node, before, after string) error {
 		b, err := d.builder(part)
 		if err != nil {
 			return err

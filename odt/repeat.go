@@ -1,0 +1,225 @@
+package odt
+
+// What an .odt needs to repeat a table row or a block.
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+// RepeatRow repeats the table row that holds a mark. See lauda.Editor.
+func (d *Document) RepeatRow(mark string, times int, fill func(i int, item lauda.Fragment) error) (int, error) {
+	// Fail before touching anything if content cannot be created here.
+	if _, err := d.builder(contentName); err != nil {
+		return 0, err
+	}
+	return d.core.RepeatRow(repeater{d}, nil, mark, times, fill)
+}
+
+// RepeatBlock repeats what is between ${name} and ${/name}. See lauda.Editor.
+func (d *Document) RepeatBlock(name string, times int, fill func(i int, item lauda.Fragment) error) (int, error) {
+	if _, err := d.builder(contentName); err != nil {
+		return 0, err
+	}
+	return d.core.RepeatBlock(repeater{d}, nil, name, times, fill)
+}
+
+type repeater struct{ doc *Document }
+
+func (r repeater) SetImageIn(scope *document.Scope, name string, data []byte, style []lauda.ImageStyle) (int, error) {
+	return r.doc.setImage(scope, name, data, style)
+}
+
+func (r repeater) SetBlockIn(scope *document.Scope, name string, build func(lauda.Container)) (int, error) {
+	return r.doc.setBlock(scope, name, build)
+}
+
+func (repeater) IsRow(node *xmltree.Node) bool { return node.Is("table:table-row") }
+
+// tableRows lists the rows of a table, not those of the tables inside it.
+func tableRows(table *xmltree.Node) []*xmltree.Node {
+	var rows []*xmltree.Node
+	table.Walk(func(node *xmltree.Node) bool {
+		if node != table && node.Is("table:table") {
+			return false
+		}
+		if node.Is("table:table-row") {
+			rows = append(rows, node)
+			return false
+		}
+		return true
+	})
+	return rows
+}
+
+// tableOf is the table a node is in, or nil.
+func tableOf(node *xmltree.Node) *xmltree.Node {
+	for node != nil && !node.Is("table:table") {
+		node = node.Parent()
+	}
+	return node
+}
+
+// number reads a numeric attribute; zero if there is none.
+func number(node *xmltree.Node, name string) int {
+	value, _ := node.Attr(name)
+	n, _ := strconv.Atoi(value)
+	return n
+}
+
+// spannedRows is the largest number of rows a cell of the row covers.
+func spannedRows(row *xmltree.Node) int {
+	most := 1
+	for _, cell := range row.Children() {
+		most = max(most, number(cell, "table:number-rows-spanned"))
+	}
+	return most
+}
+
+func (repeater) CheckRow(row *xmltree.Node) error {
+	if number(row, "table:number-rows-repeated") > 1 {
+		return fmt.Errorf("%w: row already written as repeated", lauda.ErrUnsupported)
+	}
+	joined := fmt.Errorf("%w: row joined to others by a vertical merge", lauda.ErrUnsupported)
+	if spannedRows(row) > 1 {
+		return joined
+	}
+	rows := tableRows(tableOf(row))
+	at := slices.Index(rows, row)
+	for i := range max(at, 0) {
+		if spannedRows(rows[i]) > at-i {
+			return joined
+		}
+	}
+	return nil
+}
+
+func (r repeater) CheckRepeated(nodes []*xmltree.Node) error {
+	found := ""
+	marks := map[string]int{} // starts less ends, by kind and name
+	var b *builder
+	if len(nodes) > 0 {
+		var err error
+		if b, err = r.doc.builder(contentName); err != nil {
+			return err
+		}
+	}
+	for _, root := range nodes {
+		root.Walk(func(node *xmltree.Node) bool {
+			name, office := textName(node), officeElement(node)
+			switch {
+			case name == "note":
+				found = "a note"
+			case office == "annotation" || office == "annotation-end":
+				found = "a comment"
+			case name == "change" || name == "change-start" || name == "change-end":
+				found = "a tracked change"
+			case name == "bookmark-start" || name == "reference-mark-start":
+				value, _ := node.Attr("text:name")
+				marks[strings.TrimSuffix(name, "-start")+value]++
+			case name == "bookmark-end" || name == "reference-mark-end":
+				value, _ := node.Attr("text:name")
+				marks[strings.TrimSuffix(name, "-end")+value]--
+			case (name == "p" || name == "h") && b.breakOf(node) != "":
+				found = "the start of a new page style"
+			}
+			return true
+		})
+	}
+	for _, balance := range marks {
+		if balance != 0 {
+			found = "part of a bookmark"
+		}
+	}
+	if found != "" {
+		return fmt.Errorf("%w: content to be repeated holds %s", lauda.ErrUnsupported, found)
+	}
+	return nil
+}
+
+func (repeater) CheckMarker(paragraph *xmltree.Node) error {
+	// A list item only holds paragraphs and lists.
+	if parent := paragraph.Parent(); parent != nil && parent.Is("text:list-item") {
+		return fmt.Errorf("%w: block mark inside a list item", lauda.ErrUnsupported)
+	}
+	if what := holds(paragraph); what != "" {
+		return fmt.Errorf("%w: the paragraph of a block mark also holds %s", lauda.ErrUnsupported, what)
+	}
+	return nil
+}
+
+// Names that must be of one object only, and the prefix of the new ones.
+var named = map[string]struct{ attribute, prefix string }{
+	"table:table": {"table:name", "Table"},
+	"draw:frame":  {"draw:name", "Picture"},
+}
+
+func (r repeater) Renew(_ string, nodes []*xmltree.Node) error {
+	var gone []*xmltree.Node
+	for _, root := range nodes {
+		root.Walk(func(node *xmltree.Node) bool {
+			node.RemoveAttr("xml:id")
+			node.RemoveAttr("draw:id")
+			for element, name := range named {
+				if _, ok := node.Attr(name.attribute); ok && node.Is(element) {
+					node.SetAttr(name.attribute, r.doc.newName(name.prefix))
+				}
+			}
+			// A bookmark marks one place: the one of the first copy.
+			if kind := textName(node); strings.HasPrefix(kind, "bookmark") && kind != "bookmark-ref" ||
+				strings.HasPrefix(kind, "reference-mark") && kind != "reference-ref" {
+				gone = append(gone, node)
+			}
+			return true
+		})
+	}
+	for _, node := range gone {
+		node.Remove()
+	}
+	return nil
+}
+
+func (r repeater) RemoveMarker(part string, paragraph *xmltree.Node) error {
+	b, err := r.doc.builder(part)
+	if err != nil {
+		return err
+	}
+	// A paragraph that starts a page or a section stays, empty.
+	if b.breakOf(paragraph) != "" || b.breaksBefore(paragraph) {
+		for _, child := range paragraph.Children() {
+			child.Remove()
+		}
+		return nil
+	}
+	paragraph.Remove()
+	return nil
+}
+
+// Tidy removes a table left without rows.
+func (repeater) Tidy(_ string, parent *xmltree.Node) error {
+	// Only after rows were removed: a cell is inside a table too.
+	holdsRows := parent.Is("table:table") || parent.Is("table:table-header-rows") ||
+		parent.Is("table:table-rows") || parent.Is("table:table-row-group")
+	table := tableOf(parent)
+	if !holdsRows || table == nil || table.Parent() == nil {
+		return nil
+	}
+	// Groups of rows cannot stay empty either.
+	for node := parent; node != table; {
+		up := node.Parent()
+		if len(tableRows(node)) == 0 {
+			node.Remove()
+		}
+		node = up
+	}
+	if len(tableRows(table)) == 0 {
+		table.Remove()
+	}
+	return nil
+}

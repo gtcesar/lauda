@@ -25,6 +25,7 @@ Fill templates, write reports, review documents — one API, two formats.
 ## 📚 Contents
 
 [Why](#-why) · [Install](#-install) · [Fill a template](#-fill-a-template) ·
+[Repeat rows and blocks](#-repeat-rows-and-blocks) ·
 [Write a document](#-write-a-document) · [Images](#%EF%B8%8F-images) ·
 [Pages](#-pages-headers-and-footers) · [Styles and lists](#-styles-and-lists) ·
 [Links, notes, contents](#-links-notes-and-table-of-contents) ·
@@ -108,6 +109,47 @@ Try it with the templates in the repository:
 go run ./examples/fill testdata/template.docx
 go run ./examples/fill testdata/template.docx examples/output.docx customer="Acme Ltd."
 ```
+
+## 🔁 Repeat rows and blocks
+
+For lists, such as the items of an inspection or the lines of a proposal, the template has
+the row only once:
+
+| Item | Photo |
+|---|---|
+| `${item.name}` | `${item.photo}` |
+
+```go
+_, err = doc.RepeatRow("item.name", len(items), func(i int, row lauda.Fragment) error {
+	if _, err := row.SetValue("item.name", items[i].Name); err != nil {
+		return err
+	}
+	_, err := row.SetImage("item.photo", items[i].Photo, lauda.ImageStyle{Width: lauda.Cm(4)})
+	return err
+})
+```
+
+A larger part, with paragraphs and tables, goes between a paragraph `${test}` and a
+paragraph `${/test}`, each mark alone in its own:
+
+```go
+doc.RepeatBlock("test", len(tests), fill) // a copy for each
+doc.RepeatBlock("annex", 0, nil)          // removes it: the condition was false
+doc.RepeatBlock("annex", 1, nil)          // keeps it and removes only the two marks
+```
+
+- `RepeatRow` repeats every row that holds the mark; with nested tables, the innermost one.
+  Zero removes the row, and the table if no row is left.
+- A `Fragment` is one copy. It has `SetValue`, `SetValues`, `SetImage`, `SetBlock`,
+  `RepeatRow` and `RepeatBlock`, so repetitions can be nested.
+- If `fill` returns an error, the content stays as it was. A picture it had already added
+  may remain unused inside the file.
+- A mark that `fill` leaves empty stays in every copy. Fill the values of the whole document
+  **before** repeating, so that a value of an item that looks like a mark is not filled.
+- Bookmarks stay in the first copy only.
+- Not supported, with `ErrUnsupported` and nothing changed: a row joined to others by a
+  vertical merge, and content holding a note, a comment, a tracked change, the end of a
+  section, or half of a field or bookmark.
 
 ## 🧱 Write a document
 
@@ -300,7 +342,7 @@ What can only be judged at the end, such as a table without cells, shows on `Sav
 | `ErrWrongFormat`, `ErrEncrypted` | not the expected format, or password protected |
 | `ErrInvalidStyle`, `ErrUnknownStyle` | a value or style name cannot be used |
 | `ErrInvalidImage` | not a PNG, JPEG or GIF, or a truncated one |
-| `ErrInvalidReference` | bad link or bookmark, or a mark given two different values |
+| `ErrInvalidReference` | bad link or bookmark, a mark given two different values, or a block mark without its pair |
 | `ErrUnsupported` | the library does not do this for this document |
 | `ErrPartNotFound` | the package lacks a file it refers to |
 
@@ -318,7 +360,7 @@ The code is the same; a few results are not, because the formats work differentl
 | Page numbers in a table of contents | empty until the editor updates it | shown by LibreOffice |
 | Rejecting a change of formatting | supported, except of numbering and merged cells | `ErrUnsupported` |
 | Content controls | `Controls`, `SetControl` | — |
-| `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
+| `SetBlock` and block marks inside a list item | supported | `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
 
 ## 🔧 How it works
@@ -352,22 +394,23 @@ enough for systems that produce reports, proposals, contracts and forms.
 **Works today**, in `.docx` and `.odt`:
 
 - open and save without losing content, read the text;
-- fill templates with text, pictures and whole blocks;
+- fill templates with text, pictures and whole blocks, repeating rows and blocks;
 - create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
   links, bookmarks, notes and tables of contents;
 - add and read comments, accept or reject tracked changes;
 - fill content controls (`.docx`).
 
 The results are checked with LibreOffice and against the official schemas of both formats.
-Sample files open in Microsoft Word; a check of each feature there is still in progress.
+Sample files of these features open in Microsoft Word for the web; checking each result
+there, and in the desktop Word, is still to be done.
 
 ## 🗺️ Roadmap
 
 What is planned before 1.0, roughly in this order. The list may change.
 
 - [ ] **Microsoft Word**: finish the check and fix what it shows
-- [ ] **Templates**: repeat a table row or a block for each item of a list, keep or remove a
-  block by a condition, formatted text in the middle of a line
+- [ ] **Templates**: formatted text in the middle of a line, repeating rows joined by a
+  vertical merge (repeating rows and blocks is done)
 - [ ] **Editing**: walk through the paragraphs and tables of an existing document, change,
   insert and delete them; document properties
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,

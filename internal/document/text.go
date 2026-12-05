@@ -62,7 +62,12 @@ type story struct {
 	paragraphs []paragraph
 }
 
-func (b *Base) stories() ([]story, error) {
+// stories reads the paragraphs of the whole document, or only of a scope.
+func (b *Base) stories(scope *Scope) ([]story, error) {
+	if scope != nil {
+		s, err := b.scoped(scope)
+		return []story{s}, err
+	}
 	names, err := b.dialect.Stories()
 	if err != nil {
 		return nil, err
@@ -119,7 +124,7 @@ func read(pieces []Piece) string {
 
 // Text returns the text of the document, one paragraph per line.
 func (b *Base) Text() (string, error) {
-	stories, err := b.stories()
+	stories, err := b.stories(nil)
 	if err != nil {
 		return "", err
 	}
@@ -176,7 +181,7 @@ func duplicateAt(pieces []Piece, position int) bool {
 
 // Variables lists the mark names in the order they first appear.
 func (b *Base) Variables() ([]string, error) {
-	stories, err := b.stories()
+	stories, err := b.stories(nil)
 	if err != nil {
 		return nil, err
 	}
@@ -202,6 +207,10 @@ func (b *Base) SetValue(name, value string) (int, error) {
 // never filled again. A mark given twice, as "x" and "${x}", with different
 // values is refused and nothing is filled.
 func (b *Base) SetValues(values map[string]string) (int, error) {
+	return b.setValues(nil, values)
+}
+
+func (b *Base) setValues(scope *Scope, values map[string]string) (int, error) {
 	byName := make(map[string]string, len(values))
 	for name, value := range values {
 		key := markName(name)
@@ -211,7 +220,7 @@ func (b *Base) SetValues(values map[string]string) (int, error) {
 		byName[key] = value
 	}
 
-	stories, err := b.stories()
+	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
 	}
@@ -243,9 +252,9 @@ func markName(name string) string {
 // something other than text there. place receives the text node where the mark
 // starts, not yet changed, and the text that stays before and after it. It
 // returns how many marks were replaced.
-func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.Node, before, after string) error) (int, error) {
+func (b *Base) ReplaceMarks(scope *Scope, name string, place func(part string, node *xmltree.Node, before, after string) error) (int, error) {
 	name = markName(name)
-	stories, err := b.stories()
+	stories, err := b.stories(scope)
 	if err != nil {
 		return 0, err
 	}
@@ -306,9 +315,9 @@ type Mark struct {
 }
 
 // Alone finds the paragraphs that contain nothing but ${name}.
-func (b *Base) Alone(name string) ([]Mark, error) {
+func (b *Base) Alone(scope *Scope, name string) ([]Mark, error) {
 	name = markName(name)
-	stories, err := b.stories()
+	stories, err := b.stories(scope)
 	if err != nil {
 		return nil, err
 	}

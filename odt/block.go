@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -38,7 +39,12 @@ func (d *Document) Body() (lauda.Container, error) {
 // or a comment, or is inside a list item, it returns ErrUnsupported and changes
 // nothing.
 func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, error) {
-	marks, err := d.core.Alone(name)
+	return d.setBlock(nil, name, build)
+}
+
+// setBlock is SetBlock in the whole document or in a scope.
+func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda.Container)) (int, error) {
+	marks, err := d.core.Alone(scope, name)
 	if err != nil {
 		return 0, err
 	}
