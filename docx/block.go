@@ -20,7 +20,7 @@ func (d *Document) Body() (lauda.Container, error) {
 		return nil, fmt.Errorf("%w: document has no body", lauda.ErrWrongFormat)
 	}
 	// The last w:sectPr sets up the page and must remain the last element.
-	return &container{builder: b, parent: body, before: childNamed(body, "sectPr")}, nil
+	return &container{builder: b, parent: body, body: true}, nil
 }
 
 // SetBlock replaces each paragraph whose whole text is ${name} with whatever

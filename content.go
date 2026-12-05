@@ -136,6 +136,11 @@ type Paragraph interface {
 	AddText(text string, style ...TextStyle) Paragraph
 	// AddImage appends an image in the line, like a large character.
 	AddImage(data []byte, style ...ImageStyle) Paragraph
+	// AddPageNumber appends the number of the page, kept up to date by the
+	// editor. It is usually put in a header or footer.
+	AddPageNumber(style ...TextStyle) Paragraph
+	// AddPageCount appends the total number of pages.
+	AddPageCount(style ...TextStyle) Paragraph
 }
 
 // Table is built row by row.

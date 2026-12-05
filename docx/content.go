@@ -85,7 +85,8 @@ type container struct {
 	*builder
 	parent      *xmltree.Node
 	before      *xmltree.Node // blocks go before this node; nil appends at the end
-	cell        bool
+	body        bool          // the body: blocks go before the last section
+	cell        bool          // cells, headers and footers end with a paragraph
 	placeholder *xmltree.Node // the empty paragraph a cell must not be without
 }
 
@@ -95,6 +96,10 @@ func (c *container) add(block *xmltree.Node) {
 	if c.placeholder != nil {
 		c.placeholder.Remove()
 		c.placeholder = nil
+	}
+	// Looked up every time: a new section changes which element is the last.
+	if c.body {
+		c.before = childNamed(c.parent, "sectPr")
 	}
 	if c.before != nil {
 		c.before.InsertBefore(block)
@@ -144,9 +149,8 @@ type paragraph struct {
 	node *xmltree.Node
 }
 
-// AddText appends a run of text to the paragraph.
-func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
-	s := first(style)
+// run creates a w:r with the formatting, still without content.
+func (p *paragraph) run(s lauda.TextStyle) *xmltree.Node {
 	run := p.el("r")
 	props := p.el("rPr")
 	if s.Font != "" {
@@ -178,7 +182,12 @@ func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragra
 		props.Append(p.el("u", "val", "single"))
 	}
 	appendIfFilled(run, props)
+	return run
+}
 
+// AddText appends a run of text to the paragraph.
+func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
+	run := p.run(first(style))
 	t := p.el("t")
 	content := xmltree.NewText("")
 	t.Append(content)
@@ -186,6 +195,38 @@ func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragra
 	p.node.Append(run)
 	// The same code that fills marks turns "\n" and "\t" into w:br and w:tab.
 	dialect{p.doc}.Write(content, text)
+	p.doc.Changed(p.part)
+	return p
+}
+
+// AddPageNumber appends the number of the current page.
+func (p *paragraph) AddPageNumber(style ...lauda.TextStyle) lauda.Paragraph {
+	return p.field("PAGE", first(style))
+}
+
+// AddPageCount appends the number of pages of the document.
+func (p *paragraph) AddPageCount(style ...lauda.TextStyle) lauda.Paragraph {
+	return p.field("NUMPAGES", first(style))
+}
+
+// field writes an instruction the editor calculates. Word keeps it in a series
+// of runs: begin, instruction, separator, last result and end.
+func (p *paragraph) field(instruction string, s lauda.TextStyle) lauda.Paragraph {
+	add := func(child *xmltree.Node) {
+		run := p.run(s)
+		run.Append(child)
+		p.node.Append(run)
+	}
+	add(p.el("fldChar", "fldCharType", "begin"))
+	code := p.el("instrText")
+	code.SetAttr("xml:space", "preserve")
+	code.Append(xmltree.NewText(" " + instruction + " "))
+	add(code)
+	add(p.el("fldChar", "fldCharType", "separate"))
+	result := p.el("t")
+	result.Append(xmltree.NewText("1")) // replaced by the editor
+	add(result)
+	add(p.el("fldChar", "fldCharType", "end"))
 	p.doc.Changed(p.part)
 	return p
 }

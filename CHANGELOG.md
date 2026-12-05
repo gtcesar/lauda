@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0 (unreleased)
+
+- Page size, orientation, margins and first page number (`Section.SetPage`).
+- Headers and footers, including first and even pages; `AddPageNumber` and `AddPageCount`.
+- `AddSection` and `Sections`.
+
 ## 0.4.0 (unreleased)
 
 - Images in `.docx`: `SetImage` replaces a mark, `AddImage` adds to a paragraph, cell or body.

@@ -1,4 +1,5 @@
-// Builds a .docx from scratch with formatted text, tables and images.
+// Builds a .docx from scratch with a header and footer, formatted text, tables,
+// images and a second section in landscape.
 //
 // Usage: go run ./examples/report examples/output-report.docx
 package main
@@ -27,6 +28,24 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
+
+	// The header and footer of the first section are repeated on every page.
+	page, err := doc.Section()
+	if err != nil {
+		log.Fatal(err)
+	}
+	header, err := page.Header()
+	if err != nil {
+		log.Fatal(err)
+	}
+	header.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignRight}).
+		AddText("Relatório nº 001 — exemplo", lauda.TextStyle{Size: 9, Color: "757575"})
+	footer, err := page.Footer()
+	if err != nil {
+		log.Fatal(err)
+	}
+	footer.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
+		AddText("Página ").AddPageNumber().AddText(" de ").AddPageCount()
 
 	body.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter, SpaceAfter: lauda.Pt(12)}).
 		AddText("Relatório de inspeção", lauda.TextStyle{Bold: true, Size: 18, Color: "1565C0"})
@@ -87,6 +106,12 @@ func main() {
 	if _, err := doc.SetImage("codigo", checkerboard(), lauda.ImageStyle{Width: lauda.Px(60)}); err != nil {
 		log.Fatal(err)
 	}
+
+	// A new section starts a new page and may have its own page setup.
+	if _, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape}); err != nil {
+		log.Fatal(err)
+	}
+	body.AddText("Anexo em paisagem", bold)
 
 	if err := doc.SaveFile(os.Args[1]); err != nil {
 		log.Fatal(err)

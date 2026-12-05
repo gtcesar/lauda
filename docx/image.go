@@ -83,18 +83,8 @@ func (d *Document) textWidth() lauda.Length {
 	if section == nil {
 		return defaultTextWidth
 	}
-	value := func(element, attribute string) int {
-		if node := childNamed(section, element); node != nil {
-			for _, a := range node.Attrs() {
-				if a.Name.Local == attribute {
-					n, _ := strconv.Atoi(a.Value)
-					return n
-				}
-			}
-		}
-		return 0
-	}
-	twips := value("pgSz", "w") - value("pgMar", "left") - value("pgMar", "right")
+	page, margins := childNamed(section, "pgSz"), childNamed(section, "pgMar")
+	twips := number(page, "w") - number(margins, "left") - number(margins, "right")
 	if twips <= 0 {
 		return defaultTextWidth
 	}
@@ -125,12 +115,7 @@ func (d *Document) store(source string, picture document.Picture) (id, name stri
 		}
 		d.media[sum] = name
 	}
-	// Targets are relative to the folder of the part, or absolute with "/".
-	target := "/" + name
-	if relative, ok := strings.CutPrefix(name, path.Dir(source)+"/"); ok {
-		target = relative
-	}
-	id, err = d.Package.AddRelationship(source, imageRelationship, target)
+	id, err = d.Package.AddRelationship(source, imageRelationship, relative(source, name))
 	return id, name, err
 }
 

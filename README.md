@@ -132,6 +132,38 @@ A photo gallery is a table without borders built with `SetBlock`. Images are sto
 given: the library does not resize pixels or apply the EXIF orientation of a camera, so
 prepare large photos first. An image repeated many times is stored only once.
 
+## 📄 Pages, headers and footers (`.docx`)
+
+```go
+page, err := doc.Section() // the last section, usually the only one
+if err != nil {
+	return err
+}
+page.SetPage(lauda.PageStyle{
+	Size:    lauda.A4,
+	Margins: &lauda.Margins{Top: lauda.Cm(2.5), Right: lauda.Cm(2), Bottom: lauda.Cm(2), Left: lauda.Cm(3)},
+})
+
+footer, err := page.Footer()
+if err != nil {
+	return err
+}
+footer.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
+	AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
+
+// A new page with its own setup.
+doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
+```
+
+- A header or footer is an ordinary container: text, tables and images work in it.
+- If the template already has one, new content goes at its end.
+- A new section shows the headers of the previous one until it asks for its own. The same
+  header may be shared by several sections, so changing it changes all of them.
+- `Header(lauda.FirstPage)` and `Header(lauda.EvenPages)` turn on a different first page or
+  even pages. Those pages then show **only** what you put in them, for the header **and**
+  the footer, so repeat the page number there if you want it.
+- `doc.Sections()` lists all the sections of an existing document.
+
 ## 📦 Packages
 
 | Package | What it does |
@@ -148,7 +180,7 @@ prepare large photos first. An image repeated many times is stored only once.
 | 0.2 | read text, template marks and values | ✅ |
 | 0.3 | paragraphs, formatting and tables (`.docx`) | ✅ |
 | 0.4 | images (`.docx`) | ✅ |
-| 0.5 | pages, headers, footers, page numbers | |
+| 0.5 | pages, headers, footers, page numbers (`.docx`) | ✅ |
 | 0.6 | named styles and lists | |
 | 0.7 | `.odt` parity for document creation | |
 | 0.8 | links, bookmarks, notes, table of contents | |
