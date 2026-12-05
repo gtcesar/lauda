@@ -17,6 +17,8 @@ type span struct {
 	rows    int // rows still to cover
 	columns int
 	width   lauda.Length
+
+	background string
 }
 
 type table struct {
@@ -103,7 +105,7 @@ func (r *row) skipCovered() {
 		if !ok {
 			return
 		}
-		cell := r.cell(s.width, s.columns, "continue", lauda.CellStyle{})
+		cell := r.cell(s.width, s.columns, "continue", lauda.CellStyle{Background: s.background})
 		cell.Append(r.el("p"))
 		r.column += s.columns
 	}
@@ -152,7 +154,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	merge := ""
 	if s.RowSpan > 1 {
 		merge = "restart"
-		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width}
+		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width, background: s.Background}
 	}
 	node := r.cell(width, columns, merge, s)
 	placeholder := r.el("p")

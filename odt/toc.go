@@ -21,8 +21,9 @@ type toc struct {
 	name    string
 	style   lauda.TOCStyle
 	title   string   // name of the style of the title
-	levels  []string // name of the entry style of each level, from MinLevel
-	link    string   // name of the style of the links of the entries
+	levels  []string // name of the named style of each level, from MinLevel
+	indents []lauda.Length
+	link    string // name of the style of the links of the entries
 }
 
 // AddTOC appends a table of contents.
@@ -55,7 +56,6 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 	if err == nil {
 		t.link, err = d.ensureStyle(lauda.NamedStyle{Name: "Index Link", Character: true})
 	}
-	width := d.textWidth()
 	for level := 1; level <= s.MaxLevel && err == nil; level++ {
 		indent := lauda.Pt(float64(11 * (level - s.MinLevel)))
 		var name string
@@ -81,14 +81,8 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 		if level < s.MinLevel {
 			continue
 		}
-		// The tab to the page number is counted from the indent.
-		stops, stop := c.el("style:tab-stops"), c.el("style:tab-stop",
-			"style:position", centimetres(width-max(indent, 0)), "style:type", "right",
-			"style:leader-style", "dotted", "style:leader-text", ".")
-		stops.Append(stop)
-		props := c.el("style:paragraph-properties")
-		props.Append(stops)
-		t.levels = append(t.levels, c.auto("paragraph", name, []*xmltree.Node{props}))
+		t.levels = append(t.levels, name)
+		t.indents = append(t.indents, max(indent, 0))
 	}
 	if err != nil {
 		d.core.Fail(err)
@@ -97,6 +91,9 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 
 	index := c.el("text:table-of-content", "text:name", t.name, "text:protected", "true")
 	t.body = c.el("text:index-body")
+	// Replaced when saving. Until then it can take the page break of a new
+	// section.
+	t.body.Append(c.el("text:p"))
 	index.Append(source, t.body)
 	c.add(index)
 	d.core.BeforeSave(t.build)
@@ -153,10 +150,10 @@ func (b *builder) anchor(heading *xmltree.Node) (string, error) {
 		}
 	}
 	name := ""
-	for n := 1; name == "" || b.doc.bookmarks[name]; n++ {
+	for n := 1; name == "" || b.doc.bookmarks[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("_Toc%09d", n)
 	}
-	b.doc.bookmarks[name] = true
+	b.doc.bookmarks[strings.ToLower(name)] = true
 	heading.Prepend(b.el("text:bookmark", "text:name", name))
 	b.doc.core.Changed(b.part)
 	return name, nil
@@ -169,6 +166,12 @@ func (t *toc) build() {
 	if err != nil {
 		d.core.Fail(err)
 		return
+	}
+	// The entries are written again, so the start of a section they hold has to
+	// pass to the new first paragraph.
+	var start *xmltree.Node
+	if first := firstParagraph(t.body.Parent()); first != nil && b.breakOf(first) != "" {
+		start = first
 	}
 	for _, child := range t.body.Children() {
 		child.Remove()
@@ -186,13 +189,25 @@ func (t *toc) build() {
 		t.body.Append(title)
 		(&paragraph{builder: b, node: p}).AddText(t.style.Title)
 	}
+	// The tab to the page number is counted from the indent and depends on the
+	// width of the page, which may have changed since AddTOC.
+	width := d.widthAround(t.body)
+	entries := make([]string, len(t.levels))
+	for i, name := range t.levels {
+		stops, props := b.el("style:tab-stops"), b.el("style:paragraph-properties")
+		stops.Append(b.el("style:tab-stop",
+			"style:position", centimetres(max(width-t.indents[i], lauda.Cm(1))), "style:type", "right",
+			"style:leader-style", "dotted", "style:leader-text", "."))
+		props.Append(stops)
+		entries[i] = b.auto("paragraph", name, []*xmltree.Node{props})
+	}
 	for _, h := range headings {
 		name, err := main.anchor(h.node)
 		if err != nil {
 			d.core.Fail(err)
 			return
 		}
-		p := b.el("text:p", "text:style-name", t.levels[h.level-t.style.MinLevel])
+		p := b.el("text:p", "text:style-name", entries[h.level-t.style.MinLevel])
 		link := b.el("text:a", "xlink:type", "simple", "xlink:href", "#"+name,
 			"text:style-name", t.link, "text:visited-style-name", t.link)
 		p.Append(link)
@@ -201,6 +216,14 @@ func (t *toc) build() {
 		// The page is a reference the editor works out when it lays out.
 		link.Append(b.el("text:tab"),
 			b.el("text:bookmark-ref", "text:ref-name", name, "text:reference-format", "page"))
+	}
+	if start != nil {
+		first := firstParagraph(t.body.Parent())
+		if first == nil { // neither title nor headings
+			first = b.el("text:p")
+			t.body.Append(first)
+		}
+		b.moveBreak(start, first)
 	}
 	d.core.Changed(b.part)
 }

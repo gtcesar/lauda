@@ -21,7 +21,6 @@ type toc struct {
 	style   lauda.TOCStyle
 	title   string   // id of the style of the title
 	levels  []string // id of the entry style of each level, from MinLevel
-	width   lauda.Length
 }
 
 // AddTOC appends a table of contents.
@@ -32,7 +31,7 @@ func (c *container) AddTOC(style ...lauda.TOCStyle) {
 		d.core.Fail(err)
 		return
 	}
-	t := &toc{builder: c.builder, style: s, width: d.textWidth()}
+	t := &toc{builder: c.builder, style: s}
 	if s.Title != "" {
 		t.title, err = d.ensureStyle(lauda.NamedStyle{
 			Name:      "TOC Heading",
@@ -161,7 +160,7 @@ func (b *builder) anchor(paragraph *xmltree.Node) (string, error) {
 		}
 	}
 	name := ""
-	for n := 1; name == "" || b.doc.bookmarks[name]; n++ {
+	for n := 1; name == "" || b.doc.bookmarks[strings.ToLower(name)]; n++ {
 		name = fmt.Sprintf("_Toc%09d", n)
 	}
 	start, end, err := b.bookmark(name)
@@ -226,6 +225,7 @@ func (t *toc) build() {
 	}
 	begin, end := field(fmt.Sprintf(`TOC \o "%d-%d" \h \z \u`, t.style.MinLevel, t.style.MaxLevel))
 
+	width := d.widthAround(t.content) // the page may have changed since AddTOC
 	var last *xmltree.Node
 	for i, h := range headings {
 		name, err := main.anchor(h.node)
@@ -235,7 +235,7 @@ func (t *toc) build() {
 		}
 		p, props := styled(t.levels[h.level-t.style.MinLevel])
 		tabs := b.el("tabs")
-		tabs.Append(b.el("tab", "val", "right", "leader", "dot", "pos", twips(t.width)))
+		tabs.Append(b.el("tab", "val", "right", "leader", "dot", "pos", twips(width)))
 		props.Append(tabs)
 		if i == 0 {
 			p.Append(begin...)

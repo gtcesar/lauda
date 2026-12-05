@@ -194,6 +194,9 @@ footer.AddParagraph().AddText("Page ").AddPageNumber().AddText(" of ").AddPageCo
 doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 ```
 
+A new section shows the headers and footers of the previous one. Asking it for one gives
+an empty one of its own, also after the file was saved and opened again.
+
 ## 🎨 Styles and lists
 
 ```go
@@ -239,7 +242,8 @@ p.AddEndnote().AddText("Shown at the end of the document.")
   headings it lists. Each entry is a link.
 - Page numbers of the entries: LibreOffice shows them in `.odt`. In `.docx` they stay
   empty until the editor updates the table (in Word, select it and press F9).
-- Bookmark names start with a letter and have letters, digits and `_`, up to 40.
+- Bookmark names start with a letter and have letters, digits and `_`, up to 40. Two
+  that differ only in upper and lower case count as the same.
 - Notes are accepted only in the body, not in headers, footers or other notes.
 
 ## 📝 Review and forms
@@ -291,11 +295,11 @@ The code is the same; a few results are not, because the formats work differentl
 
 | Subject | `.docx` | `.odt` |
 |---|---|---|
-| Header of a new section | shared with the previous one until it gets its own | copied; later changes do not follow |
+| Header of a new section | shared with the previous one until it gets its own | copied: later changes do not follow, and `Text` and `SetValues` see both. If LibreOffice saves the file, the copy counts as a header of its own |
 | First and even pages | show only what you put in them | set both header and footer to be sure of the result |
 | `FirstNumber` in the first section | any time | after the section has a paragraph or table |
 | Page numbers in a table of contents | empty until the editor updates it | shown by LibreOffice |
-| Rejecting a change of formatting | supported | `ErrUnsupported` |
+| Rejecting a change of formatting | supported, except of numbering and merged cells | `ErrUnsupported` |
 | Content controls | `Controls`, `SetControl` | — |
 | `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |

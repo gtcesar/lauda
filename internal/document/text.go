@@ -24,6 +24,9 @@ const Barrier = "\x1f"
 type Piece struct {
 	Node *xmltree.Node // text node that can be rewritten; nil for a separator
 	Text string        // what the stretch reads as
+	// Duplicate repeats content for older programs: it is filled like the rest
+	// but is not read nor counted twice.
+	Duplicate bool
 }
 
 // Dialect is what each format knows about its own XML.
@@ -37,6 +40,8 @@ type Dialect interface {
 	// Duplicate reports a subtree that repeats content for older programs. It
 	// is filled like the rest but is not read twice.
 	Duplicate(node *xmltree.Node) bool
+	// Check refuses a part that would take too much memory to read.
+	Check(root *xmltree.Node) error
 	// Pieces breaks a paragraph into stretches, not entering other paragraphs.
 	Pieces(paragraph *xmltree.Node) []Piece
 	// Write puts a value in a text node, turning line breaks and tabs into the
@@ -66,6 +71,9 @@ func (b *Base) stories() ([]story, error) {
 	for _, name := range names {
 		tree, err := b.Tree(name)
 		if err != nil {
+			return nil, err
+		}
+		if err := b.dialect.Check(tree.Root()); err != nil {
 			return nil, err
 		}
 		s := story{name: name, tree: tree}
@@ -98,6 +106,17 @@ func join(pieces []Piece) string {
 	return text.String()
 }
 
+// read joins what a person reads: no repeated content and no barriers.
+func read(pieces []Piece) string {
+	var text strings.Builder
+	for _, piece := range pieces {
+		if !piece.Duplicate && piece.Text != Barrier {
+			text.WriteString(piece.Text)
+		}
+	}
+	return text.String()
+}
+
 // Text returns the text of the document, one paragraph per line.
 func (b *Base) Text() (string, error) {
 	stories, err := b.stories()
@@ -108,8 +127,7 @@ func (b *Base) Text() (string, error) {
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
 			if !p.duplicate {
-				line := join(b.dialect.Pieces(p.node))
-				lines = append(lines, strings.ReplaceAll(line, Barrier, ""))
+				lines = append(lines, read(b.dialect.Pieces(p.node)))
 			}
 		}
 	}
@@ -118,7 +136,7 @@ func (b *Base) Text() (string, error) {
 
 // PlainText returns the text of one paragraph, as it reads.
 func (b *Base) PlainText(paragraph *xmltree.Node) string {
-	return strings.ReplaceAll(join(b.dialect.Pieces(paragraph)), Barrier, "")
+	return read(b.dialect.Pieces(paragraph))
 }
 
 // Line returns the text of a paragraph on a single line.
@@ -129,7 +147,8 @@ func (b *Base) Line(paragraph *xmltree.Node) string {
 // mark is a ${name} found in a paragraph.
 type mark struct {
 	name       string
-	begin, end int // position in the joined text
+	begin, end int  // position in the joined text
+	duplicate  bool // in content repeated for older programs
 }
 
 // marks finds the marks of a paragraph that are not interrupted by a separator.
@@ -138,10 +157,21 @@ func marks(pieces []Piece) []mark {
 	var found []mark
 	for _, m := range markPattern.FindAllStringSubmatchIndex(text, -1) {
 		if !crossesSeparator(pieces, m[0], m[1]) {
-			found = append(found, mark{name: text[m[2]:m[3]], begin: m[0], end: m[1]})
+			found = append(found, mark{name: text[m[2]:m[3]], begin: m[0], end: m[1], duplicate: duplicateAt(pieces, m[0])})
 		}
 	}
 	return found
+}
+
+// duplicateAt tells whether a position of the joined text is repeated content.
+func duplicateAt(pieces []Piece, position int) bool {
+	end := 0
+	for _, piece := range pieces {
+		if end += len(piece.Text); position < end {
+			return piece.Duplicate
+		}
+	}
+	return false
 }
 
 // Variables lists the mark names in the order they first appear.
@@ -188,8 +218,8 @@ func (b *Base) SetValues(values map[string]string) (int, error) {
 	total := 0
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			n := b.fill(p.node, byName)
-			if n == 0 {
+			n, changed := b.fill(p.node, byName)
+			if !changed {
 				continue
 			}
 			b.Changed(s.name)
@@ -225,7 +255,7 @@ func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.N
 			// One mark at a time, reading the paragraph again, because place
 			// may change its structure.
 			for {
-				node, before, after, found := b.cut(p.node, name)
+				node, before, after, duplicate, found := b.cut(p.node, name)
 				if !found {
 					break
 				}
@@ -233,7 +263,7 @@ func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.N
 				if err := place(s.name, node, before, after); err != nil {
 					return total, err
 				}
-				if !p.duplicate {
+				if !p.duplicate && !duplicate {
 					total++
 				}
 			}
@@ -244,7 +274,7 @@ func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.N
 
 // cut finds the last ${name} of a paragraph. It removes the part of the mark
 // that continues into other stretches and leaves the first one to the caller.
-func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, before, after string, found bool) {
+func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, before, after string, duplicate, found bool) {
 	pieces := b.dialect.Pieces(paragraph)
 	for _, m := range slices.Backward(marks(pieces)) {
 		if m.name != name {
@@ -263,9 +293,9 @@ func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, be
 			}
 			start = end
 		}
-		return node, before, after, true
+		return node, before, after, m.duplicate, true
 	}
-	return nil, "", "", false
+	return nil, "", "", false, false
 }
 
 // Mark describes a paragraph whose whole text is one mark.
@@ -285,7 +315,7 @@ func (b *Base) Alone(name string) ([]Mark, error) {
 	var found []Mark
 	for _, s := range stories {
 		for _, p := range s.paragraphs {
-			if strings.TrimSpace(join(b.dialect.Pieces(p.node))) == "${"+name+"}" {
+			if strings.TrimSpace(read(b.dialect.Pieces(p.node))) == "${"+name+"}" {
 				found = append(found, Mark{Part: s.name, Node: p.node, Duplicate: p.duplicate})
 			}
 		}
@@ -293,11 +323,12 @@ func (b *Base) Alone(name string) ([]Mark, error) {
 	return found, nil
 }
 
-// fill replaces the marks of one paragraph. Editors often split "${name}" into
+// fill replaces the marks of one paragraph and tells how many it counts and
+// whether anything was written. Editors often split "${name}" into
 // several stretches, so the search runs on the joined text: the value goes into
 // the stretch where the mark starts (keeping its formatting) and the rest of the
 // mark is cut from the following ones.
-func (b *Base) fill(node *xmltree.Node, values map[string]string) int {
+func (b *Base) fill(node *xmltree.Node, values map[string]string) (count int, changed bool) {
 	pieces := b.dialect.Pieces(node)
 
 	// Where each piece starts and ends inside the joined text.
@@ -308,7 +339,6 @@ func (b *Base) fill(node *xmltree.Node, values map[string]string) int {
 		current[i] = piece.Text
 	}
 	dirty := make([]bool, len(pieces))
-	count := 0
 
 	// From the last mark to the first, so earlier positions stay valid.
 	for _, m := range slices.Backward(marks(pieces)) {
@@ -329,7 +359,10 @@ func (b *Base) fill(node *xmltree.Node, values map[string]string) int {
 			current[i] = current[i][:from-starts[i]] + insert + current[i][to-starts[i]:]
 			dirty[i] = true
 		}
-		count++
+		changed = true
+		if !m.duplicate {
+			count++
+		}
 	}
 
 	for i, piece := range pieces {
@@ -337,7 +370,7 @@ func (b *Base) fill(node *xmltree.Node, values map[string]string) int {
 			b.dialect.Write(piece.Node, current[i])
 		}
 	}
-	return count
+	return count, changed
 }
 
 // crossesSeparator: a mark interrupted by a break, tab or field is not a mark.

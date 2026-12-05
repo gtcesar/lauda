@@ -34,6 +34,7 @@ var textControls = []string{"richText", "text", "date", "comboBox", "dropDownLis
 type control struct {
 	part                 string
 	properties, contents *xmltree.Node
+	duplicate            bool // the copy kept for older programs
 	Control
 }
 
@@ -51,9 +52,9 @@ func (d *Document) controls() ([]control, error) {
 		}
 		tree.Root().Walk(func(node *xmltree.Node) bool {
 			if word(node) != "sdt" {
-				return !(dialect{d}).Duplicate(node)
+				return true
 			}
-			c := control{part: part, properties: childNamed(node, "sdtPr"), contents: childNamed(node, "sdtContent")}
+			c := control{part: part, properties: childNamed(node, "sdtPr"), contents: childNamed(node, "sdtContent"), duplicate: repeated(node)}
 			if c.contents == nil {
 				return true
 			}
@@ -102,7 +103,9 @@ func (d *Document) Controls() ([]Control, error) {
 	}
 	var controls []Control
 	for _, c := range found {
-		controls = append(controls, c.Control)
+		if !c.duplicate {
+			controls = append(controls, c.Control)
+		}
 	}
 	return controls, nil
 }
@@ -138,13 +141,17 @@ func (d *Document) SetControl(name, value string) (int, error) {
 		}
 		wanted = append(wanted, c)
 	}
+	count := 0
 	for _, c := range wanted {
 		if err := d.fillControl(c, value); err != nil {
 			return 0, err
 		}
 		d.core.Changed(c.part)
+		if !c.duplicate {
+			count++
+		}
 	}
-	return len(wanted), nil
+	return count, nil
 }
 
 // fillable reports whether the content is a single place for text: runs,

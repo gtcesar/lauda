@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -74,11 +75,31 @@ func (d *Document) textWidth() lauda.Length {
 	if err != nil {
 		return defaultTextWidth
 	}
-	body := childNamed(tree.Root(), "body")
-	if body == nil {
-		return defaultTextWidth
+	return widthOf(childNamed(childNamed(tree.Root(), "body"), "sectPr"))
+}
+
+// widthAround is the text width of the section a node of the body is in. A node
+// elsewhere, as in a header, gets the width of the last section.
+func (d *Document) widthAround(node *xmltree.Node) lauda.Length {
+	for node.Parent() != nil && word(node.Parent()) != "body" {
+		node = node.Parent()
 	}
-	section := childNamed(body, "sectPr")
+	body := node.Parent()
+	if body == nil {
+		return d.textWidth()
+	}
+	// The section ends at the first paragraph from here that holds a w:sectPr.
+	siblings := body.Children()
+	for _, sibling := range siblings[slices.Index(siblings, node):] {
+		if section := sectionOf(sibling); word(sibling) == "p" && section != nil {
+			return widthOf(section)
+		}
+	}
+	return d.textWidth()
+}
+
+// widthOf reads the text width of a w:sectPr, which may be missing.
+func widthOf(section *xmltree.Node) lauda.Length {
 	if section == nil {
 		return defaultTextWidth
 	}

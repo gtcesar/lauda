@@ -43,7 +43,7 @@ func (d *Document) linkedPart(name, contentType string, create bool) (string, er
 	}
 	for _, r := range rels {
 		if strings.HasSuffix(r.Type, "/"+name) && !r.External {
-			return resolve(d.mainPart, r), nil
+			return d.core.Package.Name(resolve(d.mainPart, r)), nil
 		}
 	}
 	if !create {

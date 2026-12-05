@@ -5,6 +5,7 @@ package docx
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -100,7 +101,7 @@ func (d *Document) readBookmarks() error {
 		}
 		tree.Root().Walk(func(node *xmltree.Node) bool {
 			if word(node) == "bookmarkStart" {
-				d.bookmarks[attribute(node, "name")] = true
+				d.bookmarks[strings.ToLower(attribute(node, "name"))] = true
 				d.bookmarkID = max(d.bookmarkID, number(node, "id"))
 			}
 			return true
@@ -115,7 +116,7 @@ func (b *builder) bookmark(name string) (start, end *xmltree.Node, err error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	b.doc.bookmarks[name] = true
+	b.doc.bookmarks[strings.ToLower(name)] = true
 	number := strconv.Itoa(id)
 	return b.el("bookmarkStart", "id", number, "name", name), b.el("bookmarkEnd", "id", number), nil
 }
@@ -126,7 +127,7 @@ func (p *paragraph) AddBookmark(name string) lauda.Paragraph {
 	if err == nil && p.doc.bookmarks == nil {
 		err = p.doc.readBookmarks()
 	}
-	if err == nil && p.doc.bookmarks[name] {
+	if err == nil && p.doc.bookmarks[strings.ToLower(name)] {
 		err = fmt.Errorf("%w: bookmark %q already exists", lauda.ErrInvalidReference, name)
 	}
 	var start, end *xmltree.Node

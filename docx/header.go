@@ -133,7 +133,7 @@ func (s *section) referenced(element, kind string) (string, error) {
 		}
 		for _, r := range rels {
 			if r.ID == id {
-				return resolve(s.doc.mainPart, r), nil
+				return s.doc.core.Package.Name(resolve(s.doc.mainPart, r)), nil
 			}
 		}
 		return "", fmt.Errorf("%w: relationship %q", lauda.ErrPartNotFound, id)

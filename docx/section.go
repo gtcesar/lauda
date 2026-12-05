@@ -51,9 +51,10 @@ func (d *Document) mainBody() (*builder, *xmltree.Node, *xmltree.Node, error) {
 	}
 	last := childNamed(body, "sectPr")
 	if last == nil {
+		// Written only if something else changes the body: asking for the
+		// sections does not touch the file.
 		last = b.el("sectPr")
 		body.Append(last)
-		d.core.Changed(d.mainPart)
 	}
 	return b, body, last, nil
 }

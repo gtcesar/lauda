@@ -23,6 +23,21 @@
 - `.docx`: filling an empty content control that stands among paragraphs or in a cell
   creates the paragraph it needs; a new style no longer takes the id of a table or list
   style.
+- `.odt`: whether a header is still the copy of the previous section is recorded in the
+  file, so it behaves the same after reopening. A section added to an empty document no
+  longer loses the first one; a list or table of contents that opens a section no longer
+  leaves a blank line; a resumed list continues its own numbering; a centred or right
+  aligned table without width is aligned; `Changes` includes spaces, tabs and line
+  breaks; `Text` no longer shortens long runs of spaces (beyond about a million in one
+  part it returns `ErrTooLarge`).
+- `.docx`: part names are found whatever their case; content repeated for older programs
+  (`mc:Fallback`) is read and counted once and filled in both copies, content controls
+  included; rejecting a change of numbering returns `ErrUnsupported`; cells merged down
+  keep their background.
+- Reading the sections of a document no longer changes it.
+- The table of contents takes the page width of its section as it is when saving.
+- Comment dates without a time zone are read as local time.
+- Breaking: bookmark names that differ only in case are refused.
 
 ## 0.10.0 — 2026-12-05
 

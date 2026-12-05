@@ -128,6 +128,19 @@ func (d *Document) between(start, end *xmltree.Node) string {
 				text.WriteString(collapse(node.Text()))
 			}
 		case officeElement(node) == "annotation" || textName(node) == "tracked-changes":
+		// White space written as elements.
+		case textName(node) == "s":
+			if inside {
+				text.WriteString(strings.Repeat(" ", min(spaces(node), maxSpaces)))
+			}
+		case textName(node) == "tab":
+			if inside {
+				text.WriteByte('\t')
+			}
+		case textName(node) == "line-break":
+			if inside {
+				text.WriteByte('\n')
+			}
 		default:
 			if inside && (dialect{d}).IsParagraph(node) {
 				text.WriteByte('\n')
@@ -143,6 +156,19 @@ func (d *Document) between(start, end *xmltree.Node) string {
 
 // Changes lists the tracked changes still pending.
 func (d *Document) Changes() ([]lauda.Change, error) {
+	stories, err := dialect{d}.Stories()
+	if err != nil {
+		return nil, err
+	}
+	for _, part := range stories {
+		tree, err := d.core.Tree(part)
+		if err != nil {
+			return nil, err
+		}
+		if err := (dialect{d}).Check(tree.Root()); err != nil {
+			return nil, err
+		}
+	}
 	all, err := d.revisions()
 	if err != nil {
 		return nil, err

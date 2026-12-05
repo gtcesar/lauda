@@ -28,17 +28,55 @@ var (
 	layoutOrder = []string{"page-layout-properties", "header-style", "footer-style"}
 )
 
+// inheritedMark is the comment that tells a header or footer is still the copy
+// of the previous section. Being in the file, it survives saving and opening;
+// editors ignore it.
+const inheritedMark = "lauda:inherited"
+
+// inheritedFrom returns the mark of a header or footer, or nil.
+func inheritedFrom(node *xmltree.Node) *xmltree.Node {
+	for _, child := range node.Children() {
+		if child.Kind() == xmltree.CommentKind && string(child.Bytes()) == "<!--"+inheritedMark+"-->" {
+			return child
+		}
+	}
+	return nil
+}
+
 // The distance from the edge of the sheet to a header created by the library.
 var defaultDistance = lauda.Cm(1)
 
-// blocks are the paragraphs and tables of the body, where a section can start.
+// isBlock reports whether an element of the body is one a section can start at.
+func isBlock(node *xmltree.Node) bool {
+	return node.Is("text:p") || node.Is("text:h") || node.Is("table:table") ||
+		node.Is("text:list") || node.Is("text:table-of-content")
+}
+
+// blocks are the elements of the body where a section can start.
 func blocks(text *xmltree.Node) []*xmltree.Node {
 	var found []*xmltree.Node
 	for _, child := range text.Children() {
-		if child.Is("text:p") || child.Is("text:h") || child.Is("table:table") || child.Is("text:list") {
+		if isBlock(child) {
 			found = append(found, child)
 		}
 	}
+	return found
+}
+
+// firstParagraph is the block itself, or the first paragraph of a list or of a
+// table of contents, which is where the style of the start of a section goes.
+// nil if there is none.
+func firstParagraph(block *xmltree.Node) *xmltree.Node {
+	if !block.Is("text:list") && !block.Is("text:table-of-content") {
+		return block
+	}
+	var found *xmltree.Node
+	block.Walk(func(node *xmltree.Node) bool {
+		if found == nil && (node.Is("text:p") || node.Is("text:h")) {
+			found = node
+		}
+		return found == nil
+	})
 	return found
 }
 
@@ -65,6 +103,9 @@ func namedChild(parent *xmltree.Node, element, name string) *xmltree.Node {
 
 // breakOf returns the master page a paragraph or table starts, or "".
 func (b *builder) breakOf(block *xmltree.Node) string {
+	if block = firstParagraph(block); block == nil {
+		return ""
+	}
 	style := b.styleOf(block)
 	if style == nil {
 		return ""
@@ -166,7 +207,8 @@ func (d *Document) pages() (b *builder, masters, automatic *xmltree.Node, err er
 	return b, masters, automatic, nil
 }
 
-// firstMaster is the master page of the first section.
+// firstMaster is the master page of the first section. It only reads: a
+// document without any gets "Standard" when its pages are first changed.
 func (d *Document) firstMaster() (string, error) {
 	content, text, err := d.officeText()
 	if err != nil {
@@ -177,22 +219,21 @@ func (d *Document) firstMaster() (string, error) {
 			return master, nil
 		}
 	}
-	b, masters, automatic, err := d.pages()
+	if !d.core.Package.Has(stylesName) {
+		return "Standard", nil
+	}
+	tree, err := d.core.Tree(stylesName)
 	if err != nil {
 		return "", err
 	}
-	if namedChild(masters, "style:master-page", "Standard") != nil {
-		return "Standard", nil
-	}
-	for _, node := range masters.Children() {
-		if name, ok := node.Attr("style:name"); ok && node.Is("style:master-page") {
-			return name, nil
+	masters := childElement(tree.Root(), "office:master-styles")
+	if namedChild(masters, "style:master-page", "Standard") == nil && masters != nil {
+		for _, node := range masters.Children() {
+			if name, ok := node.Attr("style:name"); ok && node.Is("style:master-page") {
+				return name, nil
+			}
 		}
 	}
-	layout := d.newName("LLayout")
-	automatic.Append(b.el("style:page-layout", "style:name", layout))
-	masters.Append(b.el("style:master-page", "style:name", "Standard", "style:page-layout-name", layout))
-	d.core.Changed(stylesName)
 	return "Standard", nil
 }
 
@@ -231,6 +272,13 @@ func (s *section) layout() (b *builder, master, layout *xmltree.Node, err error)
 		return nil, nil, nil, err
 	}
 	master = namedChild(masters, "style:master-page", s.master)
+	if master == nil && s.master == "Standard" && childElement(masters, "style:master-page") == nil {
+		name := s.doc.newName("LLayout")
+		automatic.Append(b.el("style:page-layout", "style:name", name))
+		master = b.el("style:master-page", "style:name", s.master, "style:page-layout-name", name)
+		masters.Append(master)
+		s.doc.core.Changed(stylesName)
+	}
 	if master == nil {
 		return nil, nil, nil, fmt.Errorf("%w: master page %q", lauda.ErrWrongFormat, s.master)
 	}
@@ -293,16 +341,21 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 	masters.Append(next)
 	d.core.Changed(stylesName)
 	// The copied headers show until the new section asks for its own.
-	if d.inherited == nil {
-		d.inherited = map[string]bool{}
-	}
 	for _, child := range next.Children() {
-		d.inherited[name+"/"+child.Name().Local] = true
+		if child.Kind() == xmltree.ElementKind && inheritedFrom(child) == nil {
+			child.Prepend(xmltree.NewComment(inheritedMark))
+		}
 	}
 
 	content, text, err := d.officeText()
 	if err != nil {
 		return nil, err
+	}
+	// An empty first section needs a paragraph, or the new one would take its
+	// place.
+	if len(blocks(text)) == 0 {
+		d.pending = nil
+		(&container{builder: content, parent: text, body: true}).add(content.el("text:p"))
 	}
 	p := content.el("text:p", "text:style-name",
 		content.auto("paragraph", content.standard(), nil, "style:master-page-name", name))
@@ -491,7 +544,10 @@ func (s *section) setFirstNumber(number int) {
 			break
 		}
 	}
-	if start == nil || start.Is("text:list") {
+	if start != nil {
+		start = firstParagraph(start)
+	}
+	if start == nil {
 		s.doc.core.Fail(fmt.Errorf("%w: page numbering needs a paragraph in the section; set it after the content", lauda.ErrUnsupported))
 		return
 	}
@@ -546,9 +602,7 @@ func (s *section) story(side string, kind lauda.PageKind) (lauda.Container, erro
 	}
 	node := element(side + suffix)
 
-	key := s.master + "/" + side + suffix
-	if s.doc.inherited[key] {
-		delete(s.doc.inherited, key)
+	if inheritedFrom(node) != nil {
 		for _, child := range node.Children() {
 			child.Remove()
 		}
@@ -571,12 +625,43 @@ func (s *section) story(side string, kind lauda.PageKind) (lauda.Container, erro
 
 // textWidth is the page width without the side margins, of the last section.
 func (d *Document) textWidth() lauda.Length {
-	fallback := lauda.Cm(16)
 	current, err := d.Section()
 	if err != nil {
-		return fallback
+		return lauda.Cm(16)
 	}
-	_, _, layout, err := current.(*section).layout()
+	return current.(*section).textWidth()
+}
+
+// widthAround is the text width of the section a node of the body is in. A node
+// elsewhere, as in a header, gets the width of the last section.
+func (d *Document) widthAround(node *xmltree.Node) lauda.Length {
+	content, text, err := d.officeText()
+	if err != nil {
+		return d.textWidth()
+	}
+	for node.Parent() != nil && node.Parent() != text {
+		node = node.Parent()
+	}
+	master, err := d.firstMaster()
+	if node.Parent() != text || err != nil {
+		return d.textWidth()
+	}
+	for _, child := range text.Children() {
+		if isBlock(child) {
+			if found := content.breakOf(child); found != "" {
+				master = found
+			}
+		}
+		if child == node {
+			break
+		}
+	}
+	return (&section{d, master}).textWidth()
+}
+
+func (s *section) textWidth() lauda.Length {
+	fallback := lauda.Cm(16)
+	_, _, layout, err := s.layout()
 	if err != nil {
 		return fallback
 	}

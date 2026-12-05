@@ -82,6 +82,7 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if err != nil {
 		return nil, err
 	}
+	base.Package.FoldNames()
 	if !base.Package.Has(pack.ContentTypesName) {
 		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, pack.ContentTypesName)
 	}
@@ -107,7 +108,7 @@ func open(data []byte, config lauda.Config) (*Document, error) {
 	if !mainContentTypes[strings.TrimSpace(contentType)] {
 		return nil, fmt.Errorf("%w: main document of type %q", lauda.ErrWrongFormat, contentType)
 	}
-	doc := &Document{shared: base, core: base, mainPart: mainPart}
+	doc := &Document{shared: base, core: base, mainPart: base.Package.Name(mainPart)}
 	doc.core.Use(dialect{doc})
 	return doc, nil
 }

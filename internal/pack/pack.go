@@ -81,6 +81,20 @@ type entry struct {
 type Package struct {
 	entries []*entry
 	limits  Limits
+	fold    bool // names do not tell upper from lower case
+}
+
+// FoldNames makes the package find parts whatever the case of their names, as
+// .docx requires. No two names differ only in case: Open refuses that.
+func (p *Package) FoldNames() { p.fold = true }
+
+// Name returns a part name as the package spells it, or the name given if there
+// is no such part.
+func (p *Package) Name(name string) string {
+	if e := p.find(name); e != nil {
+		return e.name
+	}
+	return name
 }
 
 // New returns an empty package, to build a document from scratch.
@@ -161,6 +175,13 @@ func (p *Package) find(name string) *entry {
 	for _, e := range p.entries {
 		if e.name == name {
 			return e
+		}
+	}
+	if p.fold {
+		for _, e := range p.entries {
+			if strings.EqualFold(e.name, name) {
+				return e
+			}
 		}
 	}
 	return nil

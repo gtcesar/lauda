@@ -23,6 +23,8 @@ type table struct {
 	headerRows *xmltree.Node // table:table-header-rows, while it can still grow
 	body       bool          // an ordinary row was already added
 	pending    map[int]span  // by starting column
+	width      lauda.Length  // sum of the columns
+	unsized    bool          // a column has no width
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
@@ -47,7 +49,29 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		}
 		return document.CheckTable(node, "table-row", "table-cell", "covered-table-cell")
 	})
-	return &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
+	t := &table{builder: c.builder, node: node, borders: s.Borders, pending: map[int]span{}}
+	// Without a width of its own the table is as wide as its columns, which are
+	// only known when saving.
+	if s.Width <= 0 && (s.Align == lauda.AlignCenter || s.Align == lauda.AlignRight) {
+		c.doc.core.BeforeSave(func() { t.align(s.Align) })
+	}
+	return t
+}
+
+func (t *table) align(align lauda.Align) {
+	if t.node.Parent() == nil {
+		return
+	}
+	value := "center"
+	if align == lauda.AlignRight {
+		value = "right"
+	}
+	props := t.el("style:table-properties", "table:align", value)
+	if !t.unsized && t.width > 0 {
+		props.SetAttr("style:width", centimetres(t.width))
+	}
+	t.node.SetAttr("table:style-name", t.auto("table", "", []*xmltree.Node{props}))
+	t.doc.core.Changed(t.part)
 }
 
 type row struct {
@@ -176,5 +200,7 @@ func (t *table) growColumns(total, spanned int, width lauda.Length) {
 		}
 		document.InsertAfterAny(t.node, column, []string{"table-column"})
 		t.columns++
+		t.width += max(width, 0) / lauda.Length(spanned)
+		t.unsized = t.unsized || width <= 0
 	}
 }

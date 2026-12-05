@@ -43,13 +43,19 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	}
 	// Something else was added after the list: open another one that goes on
 	// counting.
+	var opened *xmltree.Node
 	if l.root == nil || c.last() != l.root {
-		next := c.el("text:list", "text:style-name", l.name)
+		opened = c.el("text:list", "text:style-name", l.name)
 		if l.root != nil {
-			next.SetAttr("text:continue-numbering", "true")
+			// Naming the list, not just "the previous one", which may be another.
+			id, ok := l.root.Attr("xml:id")
+			if !ok {
+				id = c.doc.newName("LListId")
+				l.root.SetAttr("xml:id", id)
+			}
+			opened.SetAttr("text:continue-list", id)
 		}
-		l.root = next
-		c.add(next)
+		l.root = opened
 	}
 
 	current := l.root
@@ -69,6 +75,10 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	item, p := c.el("text:list-item"), c.el("text:p")
 	item.Append(p)
 	current.Append(item)
+	// Added once it has the item, so that it can start a new section.
+	if opened != nil {
+		c.add(opened)
+	}
 	c.doc.core.Changed(c.part)
 	return &paragraph{builder: c.builder, node: p}
 }

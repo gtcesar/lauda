@@ -4,10 +4,13 @@ package odt
 // the characters written directly inside them and inside spans.
 
 import (
+	"errors"
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
@@ -15,6 +18,42 @@ import (
 const textNamespace = "urn:oasis:names:tc:opendocument:xmlns:text:1.0"
 
 var whiteSpace = regexp.MustCompile(`[ \t\r\n]+`)
+
+// maxSpaces is how many spaces written as a count a part may expand to. No real
+// document gets near it; a hostile one could ask for billions.
+const maxSpaces = 1 << 20
+
+// spaces returns the count of a <text:s/>, never more than one past the limit.
+func spaces(node *xmltree.Node) int {
+	for _, a := range node.Attrs() {
+		if a.Name.Local == "c" {
+			n, err := strconv.Atoi(a.Value)
+			if errors.Is(err, strconv.ErrRange) && !strings.HasPrefix(a.Value, "-") {
+				return maxSpaces + 1
+			}
+			if err == nil && n > 0 {
+				return min(n, maxSpaces+1)
+			}
+		}
+	}
+	return 1
+}
+
+// Check adds up the spaces of a part, so that reading it fails instead of
+// returning less text.
+func (dialect) Check(root *xmltree.Node) error {
+	total := 0
+	root.Walk(func(node *xmltree.Node) bool {
+		if textName(node) == "s" && total <= maxSpaces {
+			total += spaces(node)
+		}
+		return true
+	})
+	if total > maxSpaces {
+		return fmt.Errorf("%w: more than %d spaces", lauda.ErrTooLarge, maxSpaces)
+	}
+	return nil
+}
 
 // collapse applies the OpenDocument rule: any run of white space in the file
 // counts as a single space.
@@ -64,15 +103,7 @@ func (dialect) Pieces(paragraph *xmltree.Node) []document.Piece {
 			}
 			switch textName(child) {
 			case "s": // a run of spaces: <text:s text:c="3"/>
-				count := 1
-				for _, a := range child.Attrs() {
-					if a.Name.Local == "c" {
-						if n, err := strconv.Atoi(a.Value); err == nil && n > 0 {
-							count = min(n, 1000)
-						}
-					}
-				}
-				separator(strings.Repeat(" ", count))
+				separator(strings.Repeat(" ", min(spaces(child), maxSpaces)))
 			case "tab":
 				separator("\t")
 			case "line-break":

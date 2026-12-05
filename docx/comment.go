@@ -165,7 +165,7 @@ func (d *Document) RemoveComments() (int, error) {
 	}
 	for _, r := range rels {
 		for _, kind := range []string{"/commentsExtended", "/commentsIds", "/commentsExtensible"} {
-			name := resolve(d.mainPart, r)
+			name := d.core.Package.Name(resolve(d.mainPart, r))
 			if !strings.HasSuffix(r.Type, kind) || !d.core.Package.Has(name) {
 				continue
 			}

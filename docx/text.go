@@ -50,7 +50,7 @@ func (d dialect) Stories() ([]string, error) {
 			continue
 		}
 		for _, r := range rels {
-			name := resolve(d.doc.mainPart, r)
+			name := d.doc.core.Package.Name(resolve(d.doc.mainPart, r))
 			if strings.HasSuffix(r.Type, kind) && d.doc.core.Package.Has(name) && !seen[name] {
 				seen[name] = true
 				stories = append(stories, name)
@@ -78,12 +78,25 @@ func (dialect) Duplicate(node *xmltree.Node) bool {
 	return node.Name().Local == "Fallback" && node.Namespace() == compatibilityNamespace
 }
 
+// Nothing in a .docx expands much when read.
+func (dialect) Check(*xmltree.Node) error { return nil }
+
 func (d dialect) Pieces(paragraph *xmltree.Node) []document.Piece {
 	var pieces []document.Piece
+	duplicate := false // inside content repeated for older programs
 	var walk func(node *xmltree.Node)
 	walk = func(node *xmltree.Node) {
 		for _, child := range node.Children() {
 			if child.Kind() != xmltree.ElementKind || d.Skip(child) {
+				continue
+			}
+			if d.Duplicate(child) && !duplicate {
+				// A mark cannot start in one copy and end in the other.
+				pieces = append(pieces, document.Piece{Text: document.Barrier})
+				duplicate = true
+				walk(child)
+				duplicate = false
+				pieces = append(pieces, document.Piece{Text: document.Barrier})
 				continue
 			}
 			switch word(child) {
@@ -94,16 +107,16 @@ func (d dialect) Pieces(paragraph *xmltree.Node) []document.Piece {
 						// Literal line breaks in the file are only white space;
 						// real breaks are w:br elements.
 						content := spaces.Replace(text.Text())
-						pieces = append(pieces, document.Piece{Node: text, Text: content})
+						pieces = append(pieces, document.Piece{Node: text, Text: content, Duplicate: duplicate})
 					}
 				}
 			case "tab":
 				// w:tab also appears in paragraph properties, as a tab stop.
 				if word(node) == "r" {
-					pieces = append(pieces, document.Piece{Text: "\t"})
+					pieces = append(pieces, document.Piece{Text: "\t", Duplicate: duplicate})
 				}
 			case "br", "cr":
-				pieces = append(pieces, document.Piece{Text: "\n"})
+				pieces = append(pieces, document.Piece{Text: "\n", Duplicate: duplicate})
 			case "fldChar":
 				// The limit of a field: a mark cannot cross it.
 				pieces = append(pieces, document.Piece{Text: document.Barrier})

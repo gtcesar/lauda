@@ -71,6 +71,11 @@ func NewText(text string) *Node {
 	return &Node{kind: TextKind, text: clean(text)}
 }
 
+// NewComment creates a comment. The text must not contain "--".
+func NewComment(text string) *Node {
+	return &Node{kind: CommentKind, rawStart: []byte("<!--" + text + "-->")}
+}
+
 // Kind, Name and Parent only read the node.
 func (n *Node) Kind() Kind    { return n.kind }
 func (n *Node) Name() Name    { return n.name }

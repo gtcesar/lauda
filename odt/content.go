@@ -65,8 +65,9 @@ func (d *Document) builder(part string) (*builder, error) {
 		value, declared := root.Attr("xmlns:" + ns.prefix)
 		switch {
 		case !declared:
+			// Written only if something else changes the part: reading with a
+			// builder does not touch the file.
 			root.SetAttr("xmlns:"+ns.prefix, ns.uri)
-			d.core.Changed(part)
 		case value != ns.uri:
 			return nil, fmt.Errorf("%w: prefix %q in %s", lauda.ErrUnsupported, ns.prefix, part)
 		}
@@ -122,7 +123,7 @@ func (d *Document) newName(prefix string) string {
 			}
 			tree.Root().Walk(func(node *xmltree.Node) bool {
 				for _, a := range node.Attrs() {
-					if a.Name.Local == "name" {
+					if a.Name.Local == "name" || a.Name.String() == "xml:id" {
 						d.names[a.Value] = true
 					}
 				}
@@ -368,15 +369,18 @@ func (c *container) add(block *xmltree.Node) {
 	// The first block of a new section takes the place of the empty paragraph
 	// that was holding its page break.
 	pending := c.doc.pending
-	takes := c.body && pending != nil && c.last() == pending && len(pending.Children()) == 0 &&
-		(block.Is("text:p") || block.Is("text:h") || block.Is("table:table"))
+	var target *xmltree.Node // where the page break goes
+	if isBlock(block) {
+		target = firstParagraph(block)
+	}
+	takes := c.body && pending != nil && c.last() == pending && len(pending.Children()) == 0 && target != nil
 	if end := c.end(); end != nil {
 		end.InsertBefore(block)
 	} else {
 		c.parent.Append(block)
 	}
 	if takes {
-		c.moveBreak(pending, block)
+		c.moveBreak(pending, target)
 		pending.Remove()
 		c.doc.pending = nil
 	}

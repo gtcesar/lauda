@@ -18,6 +18,7 @@ type revision struct {
 	part string
 	node *xmltree.Node
 	lauda.Change
+	duplicate bool // the copy of a change kept for older programs
 }
 
 // The names of the elements that record a change, and what each one means.
@@ -83,7 +84,7 @@ func (d *Document) revisions() (found []revision, marks []revision, err error) {
 				}
 				return true
 			})
-			r := revision{part: part, node: node, Change: lauda.Change{
+			r := revision{part: part, node: node, duplicate: repeated(node), Change: lauda.Change{
 				Kind:   kind,
 				Author: attribute(node, "author"),
 				Date:   document.Date(attribute(node, "date")),
@@ -100,6 +101,16 @@ func (d *Document) revisions() (found []revision, marks []revision, err error) {
 	return found, marks, nil
 }
 
+// repeated reports whether a node is in content repeated for older programs.
+func repeated(node *xmltree.Node) bool {
+	for ; node != nil; node = node.Parent() {
+		if node.Kind() == xmltree.ElementKind && (dialect{}).Duplicate(node) {
+			return true
+		}
+	}
+	return false
+}
+
 // Changes lists the tracked changes still pending.
 func (d *Document) Changes() ([]lauda.Change, error) {
 	found, _, err := d.revisions()
@@ -108,6 +119,9 @@ func (d *Document) Changes() ([]lauda.Change, error) {
 	}
 	var changes []lauda.Change
 	for _, r := range found {
+		if r.duplicate {
+			continue
+		}
 		changes = append(changes, r.Change)
 	}
 	return changes, nil
@@ -133,9 +147,19 @@ func (d *Document) resolveChanges(accept bool) (int, error) {
 	}
 	if !accept {
 		for _, r := range found {
-			if word(r.node) == "cellMerge" {
+			// What these were before is not recorded in a form that can be put back.
+			switch word(r.node) {
+			case "cellMerge":
 				return 0, fmt.Errorf("%w: rejecting a cell merge", lauda.ErrUnsupported)
+			case "numberingChange":
+				return 0, fmt.Errorf("%w: rejecting a change of numbering", lauda.ErrUnsupported)
 			}
+		}
+	}
+	count := 0
+	for _, r := range found {
+		if !r.duplicate {
+			count++
 		}
 	}
 	todo := &cleanup{references: map[string]string{}}
@@ -167,7 +191,7 @@ func (d *Document) resolveChanges(accept bool) (int, error) {
 	if err := d.dropReferences(todo.references); err != nil {
 		return 0, err
 	}
-	return len(found), nil
+	return count, nil
 }
 
 // apply keeps or removes the content of one insertion or deletion.
@@ -268,7 +292,7 @@ func restore(change *xmltree.Node) {
 			break
 		}
 	}
-	if word(change) == "numberingChange" || old == nil {
+	if old == nil {
 		return
 	}
 	// What the old properties do not record stays: the schema places some of

@@ -6,6 +6,7 @@ package odt
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -75,7 +76,7 @@ func (d *Document) readBookmarks() error {
 		tree.Root().Walk(func(node *xmltree.Node) bool {
 			if name := textName(node); name == "bookmark" || name == "bookmark-start" {
 				value, _ := node.Attr(node.Name().Prefix + ":name")
-				d.bookmarks[value] = true
+				d.bookmarks[strings.ToLower(value)] = true
 			}
 			return true
 		})
@@ -89,14 +90,14 @@ func (p *paragraph) AddBookmark(name string) lauda.Paragraph {
 	if err == nil && p.doc.bookmarks == nil {
 		err = p.doc.readBookmarks()
 	}
-	if err == nil && p.doc.bookmarks[name] {
+	if err == nil && p.doc.bookmarks[strings.ToLower(name)] {
 		err = fmt.Errorf("%w: bookmark %q already exists", lauda.ErrInvalidReference, name)
 	}
 	if err != nil {
 		p.doc.core.Fail(err)
 		return p
 	}
-	p.doc.bookmarks[name] = true
+	p.doc.bookmarks[strings.ToLower(name)] = true
 	p.node.Append(p.el("text:bookmark", "text:name", name))
 	p.doc.core.Changed(p.part)
 	return p

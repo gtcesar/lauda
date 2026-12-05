@@ -65,6 +65,7 @@ func ReadAt(r io.ReaderAt, size int64, config lauda.Config) ([]byte, error) {
 
 // Tree parses a part once and keeps it, so that every edit works on the same tree.
 func (b *Base) Tree(name string) (*xmltree.Document, error) {
+	name = b.Package.Name(name) // one tree per part, however the name is written
 	if tree := b.trees[name]; tree != nil {
 		return tree, nil
 	}
@@ -84,7 +85,7 @@ func (b *Base) Tree(name string) (*xmltree.Document, error) {
 }
 
 // Changed marks a parsed part to be written again.
-func (b *Base) Changed(name string) { b.dirty[name] = true }
+func (b *Base) Changed(name string) { b.dirty[b.Package.Name(name)] = true }
 
 // Fail remembers an error found while building content. The builder methods
 // return no error, to keep calls short; Save reports the first one.
