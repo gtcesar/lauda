@@ -112,14 +112,20 @@ func CheckParagraph(style lauda.ParagraphStyle) error {
 			return refuse("tab leader %d", tab.Leader)
 		}
 	}
-	b := style.Borders
-	for _, border := range []lauda.Border{b.Top, b.Bottom, b.Left, b.Right} {
-		if err := checkBorder(border); err != nil {
-			return err
-		}
+	if err := checkBorders(style.Borders); err != nil {
+		return err
 	}
 	if style.Background != "" {
 		if _, err := Color(style.Background); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkBorders(b lauda.Borders) error {
+	for _, border := range []lauda.Border{b.Top, b.Bottom, b.Left, b.Right} {
+		if err := checkBorder(border); err != nil {
 			return err
 		}
 	}
@@ -164,12 +170,15 @@ func CheckNamed(style lauda.NamedStyle) error {
 	return CheckText(style.Text)
 }
 
-// CheckSpans refuses a cell that covers a negative number of places.
-func CheckSpans(style lauda.CellStyle) error {
+// CheckCell refuses formatting of a cell that cannot be written.
+func CheckCell(style lauda.CellStyle) error {
 	if style.ColSpan < 0 || style.RowSpan < 0 {
 		return fmt.Errorf("%w: negative cell span", lauda.ErrInvalidStyle)
 	}
-	return nil
+	if m := style.Margins; m != nil && min(m.Top, m.Right, m.Bottom, m.Left) < 0 {
+		return fmt.Errorf("%w: negative cell margin", lauda.ErrInvalidStyle)
+	}
+	return checkBorders(style.Borders)
 }
 
 // CheckTable refuses a table without rows, or with a row without cells. The

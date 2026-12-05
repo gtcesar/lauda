@@ -14,21 +14,32 @@ import (
 
 var sides = []string{"top", "left", "bottom", "right"}
 
+// borderValue is the value of a fo:border attribute, or "" when nothing was said.
+func borderValue(border lauda.Border) string {
+	switch {
+	case border == (lauda.Border{}):
+		return ""
+	case border.None:
+		return "none"
+	}
+	width, color := document.Line(border)
+	if color == "" {
+		color = "000000"
+	}
+	points := strconv.FormatFloat(float64(width)/float64(lauda.Pt(1)), 'f', -1, 64)
+	return points + "pt solid #" + color
+}
+
 // decoration writes the borders and the background of a paragraph.
 func (b *builder) decoration(props *xmltree.Node, s lauda.ParagraphStyle) {
 	// The distance to the text, in points: what Word uses.
 	for i, border := range []lauda.Border{s.Borders.Top, s.Borders.Left, s.Borders.Bottom, s.Borders.Right} {
-		switch {
-		case border == (lauda.Border{}):
-		case border.None:
-			props.SetAttr("fo:border-"+sides[i], "none")
-		default:
-			width, color := document.Line(border)
-			if color == "" {
-				color = "000000"
-			}
-			points := strconv.FormatFloat(float64(width)/float64(lauda.Pt(1)), 'f', -1, 64)
-			props.SetAttr("fo:border-"+sides[i], points+"pt solid #"+color)
+		value := borderValue(border)
+		if value == "" {
+			continue
+		}
+		props.SetAttr("fo:border-"+sides[i], value)
+		if !border.None {
 			space := lauda.Pt(1)
 			if i%2 == 1 {
 				space = lauda.Pt(4)

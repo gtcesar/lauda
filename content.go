@@ -126,7 +126,7 @@ type Tab struct {
 	Separator rune
 }
 
-// Border is a line on one side of a paragraph. Giving only the Width or only
+// Border is a line on one side of a paragraph or of a table cell. Giving only the Width or only
 // the Color is enough: the line is then black, or half a point wide.
 type Border struct {
 	Width Length // from Pt(0.25) to Pt(12)
@@ -182,6 +182,13 @@ type CellStyle struct {
 	RowSpan    int
 	VAlign     VAlign
 	Background string // RRGGBB
+	// Borders are the lines of this cell. A side left at zero follows the table.
+	// The line between two cells belongs to both: to take it away, say None on
+	// both sides of it.
+	Borders Borders
+	// Margins is the space between the lines of the cell and what is in it. All
+	// four apply together; nil keeps the usual ones.
+	Margins *Margins
 }
 
 // ImageStyle sets the size of an image.

@@ -18,7 +18,7 @@ type span struct {
 	columns int
 	width   lauda.Length
 
-	background string
+	style lauda.CellStyle // the covered cells look like the one that covers them
 }
 
 type table struct {
@@ -118,7 +118,7 @@ func (r *row) skipCovered() {
 		if !ok {
 			return
 		}
-		cell := r.cell(s.width, s.columns, "continue", lauda.CellStyle{Background: s.background})
+		cell := r.cell(s.width, s.columns, "continue", s.style)
 		cell.Append(r.el("p"))
 		r.column += s.columns
 	}
@@ -138,10 +138,24 @@ func (r *row) cell(width lauda.Length, columns int, merge string, s lauda.CellSt
 	if merge != "" {
 		props.Append(r.el("vMerge", "val", merge))
 	}
+	borders := r.el("tcBorders")
+	for i, side := range []lauda.Border{s.Borders.Top, s.Borders.Left, s.Borders.Bottom, s.Borders.Right} {
+		if line := r.border(borderOrder[i], side, "0"); line != nil {
+			borders.Append(line)
+		}
+	}
+	appendIfFilled(props, borders)
 	if s.Background != "" {
 		if color, ok := r.color(s.Background); ok {
 			props.Append(r.el("shd", "val", "clear", "color", "auto", "fill", color))
 		}
+	}
+	if m := s.Margins; m != nil {
+		margins := r.el("tcMar")
+		for i, length := range []lauda.Length{m.Top, m.Left, m.Bottom, m.Right} {
+			margins.Append(r.el(borderOrder[i], "w", twips(max(length, 0)), "type", "dxa"))
+		}
+		props.Append(margins)
 	}
 	vertical := map[lauda.VAlign]string{lauda.VAlignTop: "top", lauda.VAlignMiddle: "center", lauda.VAlignBottom: "bottom"}
 	if value, ok := vertical[s.VAlign]; ok {
@@ -161,8 +175,9 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	}
 	s := first(style)
 	columns := max(s.ColSpan, 1)
-	if err := document.CheckSpans(s); err != nil {
+	if err := document.CheckCell(s); err != nil {
 		r.doc.core.Fail(err)
+		s = lauda.CellStyle{ColSpan: s.ColSpan, RowSpan: s.RowSpan}
 	}
 	for start, above := range r.covered {
 		if start < r.column+columns && start+above.columns > r.column {
@@ -172,7 +187,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	merge := ""
 	if s.RowSpan > 1 {
 		merge = "restart"
-		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width, background: s.Background}
+		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width, style: s}
 	}
 	node := r.cell(width, columns, merge, s)
 	placeholder := r.el("p")

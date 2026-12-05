@@ -280,6 +280,25 @@ paragraph has at that moment.
 Word for the web shows a decimal tab as a left one. For amounts that always have the same
 number of decimal places, `TabRight` looks the same everywhere.
 
+### Formatting cells
+
+`lauda.CellStyle` has the spans, the vertical alignment, the background, and the lines and
+margins of each cell:
+
+```go
+line := lauda.Border{Width: lauda.Pt(2.25), Color: "1565C0"}
+head := lauda.CellStyle{
+	Borders: lauda.Borders{Bottom: line}, // only a line below, in a table without a frame
+	Margins: &lauda.Margins{Top: lauda.Cm(0.2), Bottom: lauda.Cm(0.2), Left: lauda.Cm(0.2), Right: lauda.Cm(0.2)},
+}
+body.AddTable().AddRow().AddCell(lauda.Cm(5), head).AddText("Item")
+```
+
+A side that is not said follows the table (`TableStyle.Borders`). The line between two
+cells belongs to both: to remove it from a framed table, say `Border{None: true}` on both
+sides of it. Word for the web gives the margins above and below to the cell alone;
+LibreOffice gives them to the whole row.
+
 ## 🔎 Walk through a document
 
 `Blocks()` lists the paragraphs and tables of the body, a cell, a header or a footer, in
@@ -615,9 +634,9 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Editing**: insert a row between others, insert and remove columns, read and change
   the formatting of each stretch of text (walking through a document, changing its
   paragraphs, tables and rows, and its properties are done)
-- [ ] **Formatting**: borders and margins of cells; then table styles, custom numbering,
-  columns, watermarks (text formats, paragraph indents, line spacing, tab stops, borders
-  and background are done)
+- [ ] **Formatting**: table styles, custom numbering, columns, watermarks (text formats,
+  paragraph indents, line spacing, tab stops, borders and background, and the borders and
+  margins of cells are done)
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations
 - [ ] **Forms and review**: check boxes and picture controls, creating controls, recording
   tracked changes, replies to comments, document protection

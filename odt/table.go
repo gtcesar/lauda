@@ -32,6 +32,8 @@ type table struct {
 func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	s := document.First(style)
 	node := c.el("table:table", "table:name", c.doc.newName("Table"))
+	// "collapsing": two cells that touch share one line, as in a .docx.
+	props := c.el("style:table-properties", "table:border-model", "collapsing")
 	if s.Width > 0 {
 		align := "left"
 		switch s.Align {
@@ -40,9 +42,10 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		case lauda.AlignRight:
 			align = "right"
 		}
-		props := c.el("style:table-properties", "style:width", centimetres(s.Width), "table:align", align)
-		node.SetAttr("table:style-name", c.auto("table", "", []*xmltree.Node{props}))
+		props.SetAttr("style:width", centimetres(s.Width))
+		props.SetAttr("table:align", align)
 	}
+	node.SetAttr("table:style-name", c.auto("table", "", []*xmltree.Node{props}))
 	c.add(node)
 	c.doc.core.Check(func() error {
 		if node.Parent() == nil {
@@ -67,7 +70,7 @@ func (t *table) align(align lauda.Align) {
 	if align == lauda.AlignRight {
 		value = "right"
 	}
-	props := t.el("style:table-properties", "table:align", value)
+	props := t.el("style:table-properties", "table:border-model", "collapsing", "table:align", value)
 	if !t.unsized && t.width > 0 {
 		props.SetAttr("style:width", centimetres(t.width))
 	}
@@ -156,8 +159,9 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	}
 	s := document.First(style)
 	columns := max(s.ColSpan, 1)
-	if err := document.CheckSpans(s); err != nil {
+	if err := document.CheckCell(s); err != nil {
 		r.doc.core.Fail(err)
+		s = lauda.CellStyle{ColSpan: s.ColSpan, RowSpan: s.RowSpan}
 	}
 	for start, above := range r.covered {
 		if start < r.column+columns && start+above.columns > r.column {
@@ -166,11 +170,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	}
 	node := r.el("table:table-cell", "office:value-type", "string")
 
-	// The padding matches the default of Word.
-	props := r.el("style:table-cell-properties", "fo:padding-left", "0.19cm", "fo:padding-right", "0.19cm")
-	if r.table.borders {
-		props.SetAttr("fo:border", "0.5pt solid #000000")
-	}
+	props := r.cellProperties(s, r.table.borders)
 	if s.Background != "" {
 		if color, ok := r.color(s.Background); ok {
 			props.SetAttr("fo:background-color", color)
@@ -198,6 +198,36 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	r.skipCovered()
 	r.doc.core.Changed(r.part)
 	return &container{builder: r.builder, parent: node, placeholder: placeholder}
+}
+
+// cellProperties writes the margins and the lines of a cell. framed says the
+// whole table has borders.
+func (b *builder) cellProperties(s lauda.CellStyle, framed bool) *xmltree.Node {
+	// The padding at the sides matches the default of Word.
+	props := b.el("style:table-cell-properties", "fo:padding-left", "0.19cm", "fo:padding-right", "0.19cm")
+	if m := s.Margins; m != nil {
+		for i, length := range []lauda.Length{m.Top, m.Left, m.Bottom, m.Right} {
+			props.SetAttr("fo:padding-"+sides[i], centimetres(length))
+		}
+	}
+	const thin = "0.5pt solid #000000"
+	own := []lauda.Border{s.Borders.Top, s.Borders.Left, s.Borders.Bottom, s.Borders.Right}
+	if s.Borders == (lauda.Borders{}) {
+		if framed {
+			props.SetAttr("fo:border", thin)
+		}
+		return props
+	}
+	for i, border := range own {
+		value := borderValue(border)
+		if value == "" && framed {
+			value = thin
+		}
+		if value != "" {
+			props.SetAttr("fo:border-"+sides[i], value)
+		}
+	}
+	return props
 }
 
 // growColumns keeps one table:table-column for every column; they come before

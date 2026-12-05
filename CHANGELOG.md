@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `CellStyle` has `Borders`, side by side, and `Margins`. `.docx` and `.odt`.
+
+### Changed
+
+- In a new `.odt` table, two cells that touch share one line, as in a `.docx`. Until now
+  the lines of a framed table could be drawn twice.
+
 ## 0.19.0 — 2026-12-05
 
 ### Added

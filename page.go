@@ -29,7 +29,8 @@ const (
 	Landscape
 )
 
-// Margins are the four blank borders of a page. All four are applied together,
+// Margins are the four blank borders of a page or of a table cell. All four are
+// applied together,
 // so a zero here really means no margin.
 type Margins struct {
 	Top    Length
