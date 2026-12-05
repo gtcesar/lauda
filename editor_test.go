@@ -60,19 +60,19 @@ func bodyOf(t *testing.T, doc lauda.Editor) lauda.Container {
 func TestBothFormatsReadWhatTheyWrite(t *testing.T) {
 	formats(t, func(t *testing.T, doc lauda.Editor, reopen func() lauda.Editor) {
 		body := bodyOf(t, doc)
-		body.AddHeading(1, "Título")
+		body.AddHeading(1, "Title")
 		body.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
-			AddText("Cliente:  ").AddText(" Acme\nLtda\t.", lauda.TextStyle{Bold: true})
+			AddText("Customer:  ").AddText(" Acme\nLtd\t.", lauda.TextStyle{Bold: true})
 		list := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
-		list.AddItem().AddText("um")
-		list.AddItem(2).AddText("fundo")
+		list.AddItem().AddText("one")
+		list.AddItem(2).AddText("deep")
 		row := body.AddTable(lauda.TableStyle{Width: lauda.Cm(10), Borders: true}).AddRow(lauda.RowStyle{Header: true})
 		row.AddCell(lauda.Cm(5)).AddText("A")
 		row.AddCell(lauda.Cm(5)).AddText("B")
 
-		want := "Título\nCliente:   Acme\nLtda\t.\num\nfundo\nA\nB"
+		want := "Title\nCustomer:   Acme\nLtd\t.\none\ndeep\nA\nB"
 		if got := text(t, reopen()); got != want {
-			t.Errorf("texto = %q", got)
+			t.Errorf("text = %q", got)
 		}
 	})
 }
@@ -80,8 +80,8 @@ func TestBothFormatsReadWhatTheyWrite(t *testing.T) {
 func TestBothFormatsFillWhatTheyCreate(t *testing.T) {
 	formats(t, func(t *testing.T, doc lauda.Editor, reopen func() lauda.Editor) {
 		body := bodyOf(t, doc)
-		body.AddText("Olá ${nome}, veja ${foto} aqui")
-		body.AddText("${bloco}")
+		body.AddText("Hello ${name}, see ${photo} aqui")
+		body.AddText("${block}")
 		section, err := doc.Section()
 		if err != nil {
 			t.Fatal(err)
@@ -90,35 +90,35 @@ func TestBothFormatsFillWhatTheyCreate(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		header.AddText("${nome} ${foto}")
+		header.AddText("${name} ${photo}")
 		footer, err := section.Footer()
 		if err != nil {
 			t.Fatal(err)
 		}
-		footer.AddParagraph().AddText("Página ").AddPageNumber().AddText(" de ").AddPageCount()
+		footer.AddParagraph().AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
 
 		again := reopen()
-		if n, err := again.SetImage("foto", pngOf(t, 10, 10)); err != nil || n != 2 {
-			t.Fatalf("imagens = %d (%v)", n, err)
+		if n, err := again.SetImage("photo", pngOf(t, 10, 10)); err != nil || n != 2 {
+			t.Fatalf("images = %d (%v)", n, err)
 		}
-		if n := fill(t, again, map[string]string{"nome": "Ana"}); n != 2 {
-			t.Errorf("preenchidas = %d", n)
+		if n := fill(t, again, map[string]string{"name": "Anna"}); n != 2 {
+			t.Errorf("filled = %d", n)
 		}
-		n, err := again.SetBlock("bloco", func(c lauda.Container) {
+		n, err := again.SetBlock("block", func(c lauda.Container) {
 			c.AddTable().AddRow().AddCell(lauda.Cm(4)).AddImage(jpegOf(t, 8, 8))
-			c.AddText("depois")
+			c.AddText("after")
 		})
 		if err != nil || n != 1 {
-			t.Fatalf("blocos = %d (%v)", n, err)
+			t.Fatalf("blocks = %d (%v)", n, err)
 		}
 		got := text(t, again)
-		for _, want := range []string{"Olá Ana, veja  aqui", "depois", "Ana ", "Página 1 de 1"} {
+		for _, want := range []string{"Hello Anna, see  aqui", "after", "Anna ", "Page 1 of 1"} {
 			if !strings.Contains(got, want) {
-				t.Errorf("falta %q em %q", want, got)
+				t.Errorf("missing %q in %q", want, got)
 			}
 		}
 		if strings.Contains(got, "$") {
-			t.Errorf("sobrou marca: %q", got)
+			t.Errorf("a mark is left: %q", got)
 		}
 		if err := again.Save(io.Discard); err != nil {
 			t.Fatal(err)
@@ -128,14 +128,14 @@ func TestBothFormatsFillWhatTheyCreate(t *testing.T) {
 
 func TestBothFormatsSectionsAndStyles(t *testing.T) {
 	formats(t, func(t *testing.T, doc lauda.Editor, reopen func() lauda.Editor) {
-		if err := doc.DefineStyle(lauda.NamedStyle{Name: "Meu estilo", Text: lauda.TextStyle{Italic: true}}); err != nil {
+		if err := doc.DefineStyle(lauda.NamedStyle{Name: "My style", Text: lauda.TextStyle{Italic: true}}); err != nil {
 			t.Fatal(err)
 		}
 		if err := doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 10}); err != nil {
 			t.Fatal(err)
 		}
 		body := bodyOf(t, doc)
-		body.AddParagraph(lauda.ParagraphStyle{Style: "meu estilo"}).AddText("um")
+		body.AddParagraph(lauda.ParagraphStyle{Style: "my style"}).AddText("one")
 		first, err := doc.Section()
 		if err != nil {
 			t.Fatal(err)
@@ -144,19 +144,19 @@ func TestBothFormatsSectionsAndStyles(t *testing.T) {
 		if _, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape}); err != nil {
 			t.Fatal(err)
 		}
-		body.AddText("dois")
+		body.AddText("two")
 		if _, err := doc.AddSection(); err != nil {
 			t.Fatal(err)
 		}
-		body.AddTable().AddRow().AddCell(lauda.Cm(3)).AddText("três")
+		body.AddTable().AddRow().AddCell(lauda.Cm(3)).AddText("three")
 
 		again := reopen()
 		all, err := again.Sections()
 		if err != nil || len(all) != 3 {
-			t.Fatalf("seções = %d (%v)", len(all), err)
+			t.Fatalf("sections = %d (%v)", len(all), err)
 		}
-		if got := text(t, again); strings.Contains(got, "um\n\ndois") {
-			t.Errorf("parágrafo vazio sobrando: %q", got)
+		if got := text(t, again); strings.Contains(got, "one\n\ntwo") {
+			t.Errorf("extra empty paragraph: %q", got)
 		}
 		styles, err := again.Styles()
 		if err != nil {
@@ -164,10 +164,10 @@ func TestBothFormatsSectionsAndStyles(t *testing.T) {
 		}
 		found := false
 		for _, s := range styles {
-			found = found || s.Name == "Meu estilo"
+			found = found || s.Name == "My style"
 		}
 		if !found {
-			t.Errorf("estilos = %v", styles)
+			t.Errorf("styles = %v", styles)
 		}
 	})
 }
@@ -177,27 +177,27 @@ func TestBothFormatsReportErrorsOnSave(t *testing.T) {
 		want error
 		do   func(lauda.Container)
 	}{
-		{lauda.ErrInvalidStyle, func(b lauda.Container) { b.AddText("x", lauda.TextStyle{Color: "azul"}) }},
-		{lauda.ErrUnknownStyle, func(b lauda.Container) { b.AddParagraph(lauda.ParagraphStyle{Style: "nada"}) }},
+		{lauda.ErrInvalidStyle, func(b lauda.Container) { b.AddText("x", lauda.TextStyle{Color: "blue"}) }},
+		{lauda.ErrUnknownStyle, func(b lauda.Container) { b.AddParagraph(lauda.ParagraphStyle{Style: "nothing"}) }},
 		{lauda.ErrInvalidImage, func(b lauda.Container) { b.AddImage([]byte("x")) }},
 	} {
 		formats(t, func(t *testing.T, doc lauda.Editor, _ func() lauda.Editor) {
 			c.do(bodyOf(t, doc))
 			if err := doc.Save(io.Discard); !errors.Is(err, c.want) {
-				t.Errorf("Save = %v, quero %v", err, c.want)
+				t.Errorf("Save = %v, want %v", err, c.want)
 			}
 		})
 	}
 }
 
 func TestOdtAddsToTheTemplatesOfTheEditors(t *testing.T) {
-	for _, name := range []string{"testdata/minimo.odt", "testdata/libreoffice.odt", "testdata/template.odt"} {
+	for _, name := range []string{"testdata/minimal.odt", "testdata/libreoffice.odt", "testdata/template.odt"} {
 		doc, err := odt.Open(name)
 		if err != nil {
 			t.Fatal(err)
 		}
 		body := bodyOf(t, doc)
-		body.AddHeading(1, "acrescentado")
+		body.AddHeading(1, "added")
 		section, err := doc.Section()
 		if err != nil {
 			t.Fatal(name, err)
@@ -206,9 +206,9 @@ func TestOdtAddsToTheTemplatesOfTheEditors(t *testing.T) {
 		if err != nil {
 			t.Fatal(name, err)
 		}
-		header.AddText("no cabeçalho")
+		header.AddText("in the header")
 		got := text(t, doc)
-		if !strings.Contains(got, "acrescentado") || !strings.Contains(got, "no cabeçalho") {
+		if !strings.Contains(got, "added") || !strings.Contains(got, "in the header") {
 			t.Errorf("%s: %q", name, got)
 		}
 		if err := doc.Save(io.Discard); err != nil {
@@ -230,7 +230,7 @@ func TestOdtNewSectionDoesNotRepeatTheFirstPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	cover.AddText("capa")
+	cover.AddText("cover")
 	if _, err := doc.AddSection(); err != nil {
 		t.Fatal(err)
 	}

@@ -75,7 +75,7 @@ func TestImagePartsAreDeclaredOnce(t *testing.T) {
 	first, second := pngOf(t, 10, 10), jpegOf(t, 10, 10)
 	body.AddImage(first)
 	body.AddImage(first)
-	body.AddParagraph().AddImage(second).AddText("legenda")
+	body.AddParagraph().AddImage(second).AddText("caption")
 
 	var saved bytes.Buffer
 	if err := doc.Save(&saved); err != nil {
@@ -86,7 +86,7 @@ func TestImagePartsAreDeclaredOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := strings.Join(again.Parts(), " "); strings.Count(got, "word/media/") != 2 {
-		t.Errorf("partes = %s", got)
+		t.Errorf("parts = %s", got)
 	}
 	for name, want := range map[string]string{"word/media/image1.png": "image/png", "word/media/image2.jpeg": "image/jpeg"} {
 		if got, _ := again.ContentType(name); got != want {
@@ -95,31 +95,31 @@ func TestImagePartsAreDeclaredOnce(t *testing.T) {
 	}
 	rels, err := again.Relationships("word/document.xml")
 	if err != nil || len(rels) != 3 { // styles and two images
-		t.Errorf("relações = %v (%v)", rels, err)
+		t.Errorf("relationships = %v (%v)", rels, err)
 	}
 	xml := part(t, again, "word/document.xml")
 	for _, want := range []string{`<wp:docPr id="1"`, `<wp:docPr id="2"`, `<wp:docPr id="3"`} {
 		if !strings.Contains(xml, want) {
-			t.Errorf("falta %s", want)
+			t.Errorf("missing %s", want)
 		}
 	}
 }
 
 func TestSetImageKeepsTheTextAround(t *testing.T) {
 	doc := docxWith(t,
-		`<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">a ${fo</w:t></w:r><w:r><w:t>to} b ${foto} c</w:t></w:r></w:p>`,
-		`<w:p><w:r><w:t>${foto}</w:t></w:r></w:p>`)
+		`<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">a ${ph</w:t></w:r><w:r><w:t>oto} b ${photo} c</w:t></w:r></w:p>`,
+		`<w:p><w:r><w:t>${photo}</w:t></w:r></w:p>`)
 
-	count, err := doc.SetImage("foto", pngOf(t, 10, 10))
+	count, err := doc.SetImage("photo", pngOf(t, 10, 10))
 	if err != nil || count != 3 {
 		t.Fatalf("count = %d, %v", count, err)
 	}
 	if got := text(t, doc); strings.Contains(got, "$") || !strings.Contains(got, "a  b  c") {
-		t.Errorf("texto = %q", got)
+		t.Errorf("text = %q", got)
 	}
 	body := part(t, doc, "word/document.xml")
 	if got := strings.Count(body, "<w:drawing>"); got != 2 {
-		t.Errorf("%d desenhos: %s", got, body)
+		t.Errorf("%d drawings: %s", got, body)
 	}
 	// The first mark was split: the drawing stays where it started, in bold.
 	if !strings.Contains(body, `<w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">a </w:t><w:drawing>`) {
@@ -127,17 +127,17 @@ func TestSetImageKeepsTheTextAround(t *testing.T) {
 	}
 	// The header needs its own relationship to the same image.
 	if !strings.Contains(part(t, doc, "word/header1.xml"), "<w:drawing>") {
-		t.Error("cabeçalho sem imagem")
+		t.Error("header without the image")
 	}
 	if rels, _ := doc.Relationships("word/header1.xml"); len(rels) != 1 {
-		t.Errorf("relações do cabeçalho = %v", rels)
+		t.Errorf("header relationships = %v", rels)
 	}
 }
 
 func TestSetImageWithoutTheMarkChangesNothing(t *testing.T) {
 	doc, body := blank(t)
-	body.AddText("texto")
-	count, err := doc.SetImage("foto", pngOf(t, 10, 10))
+	body.AddText("text")
+	count, err := doc.SetImage("photo", pngOf(t, 10, 10))
 	if err != nil || count != 0 {
 		t.Fatalf("count = %d, %v", count, err)
 	}
@@ -148,7 +148,7 @@ func TestSetImageWithoutTheMarkChangesNothing(t *testing.T) {
 
 func TestInvalidImage(t *testing.T) {
 	doc, body := blank(t)
-	if _, err := doc.SetImage("foto", []byte("não é imagem")); !errors.Is(err, lauda.ErrInvalidImage) {
+	if _, err := doc.SetImage("photo", []byte("not an image")); !errors.Is(err, lauda.ErrInvalidImage) {
 		t.Errorf("SetImage = %v", err)
 	}
 	body.AddImage(nil)
@@ -159,9 +159,9 @@ func TestInvalidImage(t *testing.T) {
 
 func TestGalleryInThePlaceOfAMark(t *testing.T) {
 	doc, body := blank(t)
-	body.AddText("${fotos}")
+	body.AddText("${photos}")
 	data := pngOf(t, 40, 30)
-	_, err := doc.SetBlock("fotos", func(c lauda.Container) {
+	_, err := doc.SetBlock("photos", func(c lauda.Container) {
 		row := c.AddTable(lauda.TableStyle{Align: lauda.AlignCenter}).AddRow()
 		for range 2 {
 			row.AddCell(lauda.Cm(8)).AddImage(data, lauda.ImageStyle{Width: lauda.Cm(7)})

@@ -29,11 +29,20 @@ const (
 	emuPerTwip = 635
 )
 
-func Cm(v float64) Length   { return Length(math.Round(v * emuPerCm)) }
-func Mm(v float64) Length   { return Cm(v / 10) }
+// Cm is a length in centimetres.
+func Cm(v float64) Length { return Length(math.Round(v * emuPerCm)) }
+
+// Mm is a length in millimetres.
+func Mm(v float64) Length { return Cm(v / 10) }
+
+// Inch is a length in inches.
 func Inch(v float64) Length { return Length(math.Round(v * emuPerInch)) }
-func Pt(v float64) Length   { return Length(math.Round(v * emuPerPt)) }
-func Px(v float64) Length   { return Length(math.Round(v * emuPerPx)) }
+
+// Pt is a length in points, 1/72 of an inch.
+func Pt(v float64) Length { return Length(math.Round(v * emuPerPt)) }
+
+// Px is a length in screen pixels, 1/96 of an inch.
+func Px(v float64) Length { return Length(math.Round(v * emuPerPx)) }
 
 // Twips is the unit of page and table sizes in .docx (1/1440 of an inch).
 func (l Length) Twips() int { return int(math.Round(float64(l) / emuPerTwip)) }

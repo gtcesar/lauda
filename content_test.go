@@ -29,7 +29,7 @@ func bodyXML(t *testing.T, doc *docx.Document) string {
 	all := part(t, doc, "word/document.xml")
 	start, end := strings.Index(all, "<w:body>"), strings.Index(all, "<w:sectPr>")
 	if start < 0 || end < 0 {
-		t.Fatalf("sem corpo ou seção: %s", all)
+		t.Fatalf("no body or section: %s", all)
 	}
 	return all[start+len("<w:body>") : end]
 }
@@ -37,14 +37,14 @@ func bodyXML(t *testing.T, doc *docx.Document) string {
 func TestUnits(t *testing.T) {
 	for got, want := range map[int]int{lauda.Inch(1).Twips(): 1440, lauda.Cm(2).Twips(): 1134, lauda.Pt(6).Twips(): 120, lauda.Mm(10).Twips(): 567} {
 		if got != want {
-			t.Errorf("twips = %d, quero %d", got, want)
+			t.Errorf("twips = %d, want %d", got, want)
 		}
 	}
 }
 
 func TestNewDocumentOpensAgain(t *testing.T) {
 	doc, body := blank(t)
-	body.AddText("Olá")
+	body.AddText("Hello")
 
 	var saved bytes.Buffer
 	if err := doc.Save(&saved); err != nil {
@@ -54,8 +54,8 @@ func TestNewDocumentOpensAgain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := text(t, again); got != "Olá" {
-		t.Errorf("texto = %q", got)
+	if got := text(t, again); got != "Hello" {
+		t.Errorf("text = %q", got)
 	}
 }
 
@@ -87,20 +87,20 @@ func TestTableSpansAreCompleted(t *testing.T) {
 
 	got := bodyXML(t, doc)
 	if n := strings.Count(got, `<w:vMerge w:val="restart"/>`); n != 1 {
-		t.Errorf("inícios = %d", n)
+		t.Errorf("starts = %d", n)
 	}
 	// The two rows below receive the continuation cells by themselves.
 	if n := strings.Count(got, `<w:vMerge w:val="continue"/>`); n != 2 {
-		t.Errorf("continuações = %d", n)
+		t.Errorf("continuations = %d", n)
 	}
 	if n := strings.Count(got, "<w:gridCol "); n != 2 {
-		t.Errorf("colunas = %d", n)
+		t.Errorf("columns = %d", n)
 	}
 	if !strings.Contains(got, `<w:gridSpan w:val="2"/>`) {
-		t.Error("sem mesclagem de colunas")
+		t.Error("no column span")
 	}
 	if text := text(t, doc); strings.ReplaceAll(text, "\n", "") != "abcde" {
-		t.Errorf("texto = %q", text)
+		t.Errorf("text = %q", text)
 	}
 }
 
@@ -111,45 +111,45 @@ func TestCellAlwaysEndsWithAParagraph(t *testing.T) {
 	if got := bodyXML(t, doc); strings.Count(got, `</w:tbl><w:p/></w:tc>`) != 1 {
 		t.Errorf("xml = %s", got)
 	}
-	cell.AddText("depois")
-	if got := bodyXML(t, doc); !strings.Contains(got, `</w:tbl><w:p><w:r><w:t>depois</w:t></w:r></w:p></w:tc>`) {
+	cell.AddText("after")
+	if got := bodyXML(t, doc); !strings.Contains(got, `</w:tbl><w:p><w:r><w:t>after</w:t></w:r></w:p></w:tc>`) {
 		t.Errorf("xml = %s", got)
 	}
 }
 
 func TestSetBlock(t *testing.T) {
 	doc := docxWith(t,
-		`<w:p><w:r><w:t>antes</w:t></w:r></w:p><w:p><w:r><w:t>${ta</w:t></w:r><w:r><w:t>bela}</w:t></w:r></w:p>`+
-			`<w:tbl><w:tr><w:tc><w:p><w:r><w:t>${tabela}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`+
-			`<w:p><w:r><w:t>não: ${tabela}</w:t></w:r></w:p>`,
-		`<w:p><w:r><w:t>${tabela}</w:t></w:r></w:p>`)
+		`<w:p><w:r><w:t>before</w:t></w:r></w:p><w:p><w:r><w:t>${ta</w:t></w:r><w:r><w:t>ble}</w:t></w:r></w:p>`+
+			`<w:tbl><w:tr><w:tc><w:p><w:r><w:t>${table}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`+
+			`<w:p><w:r><w:t>not: ${table}</w:t></w:r></w:p>`,
+		`<w:p><w:r><w:t>${table}</w:t></w:r></w:p>`)
 
-	n, err := doc.SetBlock("${tabela}", func(c lauda.Container) {
-		c.AddTable().AddRow().AddCell(0).AddText("nova")
+	n, err := doc.SetBlock("${table}", func(c lauda.Container) {
+		c.AddTable().AddRow().AddCell(0).AddText("new")
 	})
 	if err != nil || n != 3 {
-		t.Fatalf("trocas = %d, %v", n, err)
+		t.Fatalf("replaced = %d, %v", n, err)
 	}
 	got := part(t, doc, "word/document.xml")
-	if !strings.Contains(got, "não: ${tabela}") {
-		t.Error("marca no meio de texto não devia mudar")
+	if !strings.Contains(got, "not: ${table}") {
+		t.Error("a mark inside text must not change")
 	}
 	// Inside a cell, and in the header, a paragraph has to follow the table.
 	for _, xml := range []string{got, part(t, doc, "word/header1.xml")} {
 		if !strings.Contains(xml, "</w:tbl><w:p/></w:") {
-			t.Errorf("sem parágrafo depois da tabela: %s", xml)
+			t.Errorf("no paragraph after the table: %s", xml)
 		}
 	}
-	if got := text(t, doc); !strings.Contains(got, "antes\nnova\nnova") {
-		t.Errorf("texto = %q", got)
+	if got := text(t, doc); !strings.Contains(got, "before\nnew\nnew") {
+		t.Errorf("text = %q", got)
 	}
 }
 
 func TestInvalidColorIsReportedOnSave(t *testing.T) {
 	doc, body := blank(t)
-	body.AddText("x", lauda.TextStyle{Color: "azul"})
+	body.AddText("x", lauda.TextStyle{Color: "blue"})
 	if err := doc.Save(&bytes.Buffer{}); !errors.Is(err, lauda.ErrInvalidStyle) {
-		t.Errorf("erro = %v", err)
+		t.Errorf("error = %v", err)
 	}
 }
 
@@ -164,12 +164,12 @@ func TestAddsToAnExistingDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	body.AddTable(lauda.TableStyle{Borders: true}).AddRow().AddCell(lauda.Cm(4)).AddText("acrescentado")
-	if got := text(t, doc); !strings.Contains(got, "acrescentado") || len(got) <= len(before) {
-		t.Errorf("texto = %q", got)
+	body.AddTable(lauda.TableStyle{Borders: true}).AddRow().AddCell(lauda.Cm(4)).AddText("added")
+	if got := text(t, doc); !strings.Contains(got, "added") || len(got) <= len(before) {
+		t.Errorf("text = %q", got)
 	}
 	got := part(t, doc, "word/document.xml")
 	if strings.LastIndex(got, "</w:tbl>") > strings.LastIndex(got, "<w:sectPr") {
-		t.Error("a tabela ficou depois da seção")
+		t.Error("the table ended up after the section")
 	}
 }

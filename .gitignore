@@ -9,3 +9,7 @@
 /examples/output*
 
 .DS_Store
+
+# Lock files of editors with a document open
+.~lock.*
+~$*

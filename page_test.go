@@ -76,16 +76,16 @@ func TestInvalidPageIsReportedOnSave(t *testing.T) {
 
 func TestHeaderAndFooterAreCreatedOnce(t *testing.T) {
 	doc, body := blank(t)
-	body.AddText("corpo")
+	body.AddText("body")
 	s := section(t, doc)
 	header(t, s)
-	header(t, s).AddText("topo ${cliente}")
-	header(t, s).AddText("segunda linha")
+	header(t, s).AddText("top ${customer}")
+	header(t, s).AddText("second line")
 	footer, err := s.Footer()
 	if err != nil {
 		t.Fatal(err)
 	}
-	footer.AddParagraph().AddText("Página ").AddPageNumber().AddText(" de ").AddPageCount()
+	footer.AddParagraph().AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
 
 	again := saved(t, doc)
 	if got := part(t, again, "word/header1.xml"); strings.Count(got, "<w:p>") != 2 || strings.Contains(got, "<w:p/>") {
@@ -98,22 +98,22 @@ func TestHeaderAndFooterAreCreatedOnce(t *testing.T) {
 		}
 	}
 	if got, _ := again.ContentType("word/footer1.xml"); !strings.HasSuffix(got, "footer+xml") {
-		t.Errorf("tipo = %q", got)
+		t.Errorf("kind = %q", got)
 	}
 	// The new header is read and filled like any other.
-	if n := fill(t, again, map[string]string{"cliente": "Acme"}); n != 1 {
-		t.Errorf("preenchidas = %d", n)
+	if n := fill(t, again, map[string]string{"customer": "Acme"}); n != 1 {
+		t.Errorf("filled = %d", n)
 	}
-	if got := text(t, again); !strings.HasPrefix(got, "topo Acme\nsegunda linha\ncorpo") {
-		t.Errorf("texto = %q", got)
+	if got := text(t, again); !strings.HasPrefix(got, "top Acme\nsecond line\nbody") {
+		t.Errorf("text = %q", got)
 	}
 }
 
 func TestExistingHeaderReceivesContent(t *testing.T) {
 	doc := docxWith(t, `<w:p/><w:sectPr xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">`+
-		`<w:headerReference w:type="default" r:id="h1"/></w:sectPr>`, `<w:p><w:r><w:t>antigo</w:t></w:r></w:p>`)
-	header(t, section(t, doc)).AddText("novo")
-	if got := part(t, doc, "word/header1.xml"); !strings.Contains(got, "antigo") || !strings.Contains(got, "novo") {
+		`<w:headerReference w:type="default" r:id="h1"/></w:sectPr>`, `<w:p><w:r><w:t>old</w:t></w:r></w:p>`)
+	header(t, section(t, doc)).AddText("new")
+	if got := part(t, doc, "word/header1.xml"); !strings.Contains(got, "old") || !strings.Contains(got, "new") {
 		t.Error(got)
 	}
 }
@@ -121,15 +121,15 @@ func TestExistingHeaderReceivesContent(t *testing.T) {
 func TestFirstAndEvenPages(t *testing.T) {
 	doc, _ := blank(t)
 	s := section(t, doc)
-	header(t, s, lauda.FirstPage).AddText("capa")
-	header(t, s, lauda.EvenPages).AddText("par")
-	header(t, s).AddText("ímpar")
+	header(t, s, lauda.FirstPage).AddText("cover")
+	header(t, s, lauda.EvenPages).AddText("even")
+	header(t, s).AddText("odd")
 
 	again := saved(t, doc)
 	xml := part(t, again, "word/document.xml")
 	for _, want := range []string{`w:type="first"`, `w:type="even"`, `w:type="default"`, `<w:titlePg/>`} {
 		if !strings.Contains(xml, want) {
-			t.Errorf("falta %s em %s", want, xml)
+			t.Errorf("missing %s in %s", want, xml)
 		}
 	}
 	if got := part(t, again, "word/settings.xml"); !strings.Contains(got, "<w:evenAndOddHeaders/>") {
@@ -140,19 +140,19 @@ func TestFirstAndEvenPages(t *testing.T) {
 func TestNewSection(t *testing.T) {
 	doc, body := blank(t)
 	first := section(t, doc)
-	header(t, first).AddText("topo")
+	header(t, first).AddText("top")
 	first.SetPage(lauda.PageStyle{FirstNumber: 3})
-	body.AddText("um")
+	body.AddText("one")
 
 	second, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The body obtained before keeps writing at the end of the document.
-	body.AddText("dois")
+	body.AddText("two")
 
 	xml := part(t, doc, "word/document.xml")
-	one, two := strings.Index(xml, ">um<"), strings.Index(xml, ">dois<")
+	one, two := strings.Index(xml, ">one<"), strings.Index(xml, ">two<")
 	end, final := strings.Index(xml, "</w:sectPr></w:pPr>"), strings.LastIndex(xml, "<w:sectPr>")
 	if one < 0 || !(one-200 < end && end < two && two < final) {
 		t.Fatal(xml)
@@ -165,13 +165,13 @@ func TestNewSection(t *testing.T) {
 	// A Section obtained before still means the first pages.
 	first.SetPage(lauda.PageStyle{Margins: &lauda.Margins{Left: lauda.Cm(4)}})
 	xml = part(t, doc, "word/document.xml")
-	if i := strings.Index(xml, `w:left="2268"`); i < 0 || i > strings.Index(xml, ">dois<") {
+	if i := strings.Index(xml, `w:left="2268"`); i < 0 || i > strings.Index(xml, ">two<") {
 		t.Error(xml)
 	}
-	header(t, second).AddText("outro topo")
+	header(t, second).AddText("other top")
 	all, err := doc.Sections()
 	if err != nil || len(all) != 2 {
-		t.Fatalf("seções = %d (%v)", len(all), err)
+		t.Fatalf("sections = %d (%v)", len(all), err)
 	}
 	saved(t, doc)
 }

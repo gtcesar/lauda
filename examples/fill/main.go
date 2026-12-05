@@ -1,7 +1,7 @@
 // Fills the marks ${name} of a .docx or .odt template.
 //
 // List the marks:  go run ./examples/fill template.docx
-// Fill and save:   go run ./examples/fill template.docx output.docx name=Ana city="São Paulo"
+// Fill and save:   go run ./examples/fill template.docx output.docx name=Ana city="New York"
 package main
 
 import (

@@ -1,57 +1,63 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## 0.9.1 — 2026-12-05
+
+- Tests, examples and test files in English.
+- Runnable examples in the package documentation.
+- New README.
+
+## 0.9.0 — 2026-12-05
 
 - `AddComment`, `Comments` and `RemoveComments`.
 - Tracked changes: `Changes`, `AcceptChanges` and `RejectChanges`.
 - Content controls of `.docx`: `docx.Document.Controls` and `SetControl`.
 - Breaking: `Document` and `Paragraph` have new methods.
 
-## 0.8.0 (unreleased)
+## 0.8.0 — 2026-12-05
 
 - `AddLink` for addresses and bookmarks, `AddBookmark`, `AddFootnote` and `AddEndnote`.
 - `AddTOC`: table of contents written on save, with one linked entry per heading.
 - `TOCStyle` and `ErrInvalidReference`.
 - Changed: `Text` of a `.docx` no longer counts the separator lines of notes.
 
-## 0.7.0 (unreleased)
+## 0.7.0 — 2026-12-05
 
 - `.odt` creates everything `.docx` does: text, tables, images, `SetBlock`, `SetImage`,
   pages, sections, headers, footers, page numbers, styles, headings and lists; `odt.New`.
 - `lauda.Editor`, the interface both formats satisfy.
 
-## 0.6.0 (unreleased)
+## 0.6.0 — 2026-12-05
 
 - Named paragraph and character styles: `DefineStyle`, `Styles`, `ParagraphStyle.Style` and
   `TextStyle.Style`; `ErrUnknownStyle`.
 - `AddHeading`, `SetDefaultText`, bulleted and numbered lists (`AddList`).
 - Changed: `ParagraphStyle` writes only the spacing that was given.
 
-## 0.5.0 (unreleased)
+## 0.5.0 — 2026-12-05
 
 - Page size, orientation, margins and first page number (`Section.SetPage`).
 - Headers and footers, including first and even pages; `AddPageNumber` and `AddPageCount`.
 - `AddSection` and `Sections`.
 
-## 0.4.0 (unreleased)
+## 0.4.0 — 2026-12-05
 
 - Images in `.docx`: `SetImage` replaces a mark, `AddImage` adds to a paragraph, cell or body.
 - PNG, JPEG and GIF; size by width, height or box, with the proportion kept.
 - `ImageStyle`, `Px` measure and `ErrInvalidImage`.
 
-## 0.3.0 (unreleased)
+## 0.3.0 — 2026-12-05
 
 - Create paragraphs, formatted text and tables in `.docx`; `docx.New` for a blank document.
 - `SetBlock` replaces a mark that is alone in its paragraph with any content.
 - Row and column spans, with the covered cells added automatically.
 - `Length` measures (`Cm`, `Mm`, `Inch`, `Pt`).
 
-## 0.2.0 (unreleased)
+## 0.2.0 — 2026-12-04
 
 - `Text`, `Variables`, `SetValue` and `SetValues` for `.docx` and `.odt`.
 - Marks split across runs are found; headers, footers, notes and text boxes are covered.
 
-## 0.1.0 (unreleased)
+## 0.1.0 — 2026-12-04
 
 - Open `.docx` and `.odt` from a path, bytes or `io.ReaderAt`; save to `io.Writer` or a file.
 - Package layer: content types, relationships, manifest, safety limits.

@@ -72,7 +72,7 @@ func checkDocument(t *testing.T, path string) {
 
 	saved := filepath.Join(t.TempDir(), "saved"+filepath.Ext(path))
 	if err := doc.SaveFile(saved); err != nil {
-		t.Fatalf("%s: salvar: %v", path, err)
+		t.Fatalf("%s: save: %v", path, err)
 	}
 	result, err := os.ReadFile(saved)
 	if err != nil {
@@ -81,11 +81,11 @@ func checkDocument(t *testing.T, path string) {
 
 	want, got := contents(t, original), contents(t, result)
 	if len(got) != len(want) {
-		t.Fatalf("%s: %d partes, quero %d", path, len(got), len(want))
+		t.Fatalf("%s: %d parts, want %d", path, len(got), len(want))
 	}
 	for name, content := range want {
 		if got[name] != content {
-			t.Errorf("%s: parte %s mudou", path, name)
+			t.Errorf("%s: part %s changed", path, name)
 		}
 		if !isXML(name) || content == "" {
 			continue
@@ -96,20 +96,20 @@ func checkDocument(t *testing.T, path string) {
 			continue
 		}
 		if string(tree.Bytes()) != content {
-			t.Errorf("%s: %s não sai idêntico da árvore", path, name)
+			t.Errorf("%s: %s does not come out of the tree identical", path, name)
 		}
 	}
 
 	// What was saved must open again.
 	if _, err := openAs(saved); err != nil {
-		t.Errorf("%s: reabrir: %v", path, err)
+		t.Errorf("%s: reopen: %v", path, err)
 	}
 }
 
 func TestSaveWithoutChangesKeepsEveryPart(t *testing.T) {
 	files, err := filepath.Glob("testdata/*")
 	if err != nil || len(files) == 0 {
-		t.Fatalf("sem arquivos de teste: %v", err)
+		t.Fatalf("no test files: %v", err)
 	}
 	for _, path := range files {
 		t.Run(filepath.Base(path), func(t *testing.T) { checkDocument(t, path) })
@@ -121,7 +121,7 @@ func TestSaveWithoutChangesKeepsEveryPart(t *testing.T) {
 func TestCorpus(t *testing.T) {
 	root := os.Getenv("LAUDA_CORPUS")
 	if root == "" {
-		t.Skip("defina LAUDA_CORPUS para conferir uma pasta de documentos")
+		t.Skip("set LAUDA_CORPUS to check a folder of documents")
 	}
 	count := 0
 	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
@@ -131,45 +131,45 @@ func TestCorpus(t *testing.T) {
 		}
 		return nil
 	})
-	t.Logf("%d documentos conferidos", count)
+	t.Logf("%d documents checked", count)
 }
 
 func TestDocxStructure(t *testing.T) {
-	doc, err := docx.Open("testdata/minimo.docx")
+	doc, err := docx.Open("testdata/minimal.docx")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if doc.Format() != lauda.DOCX || doc.MainPart() != "word/document.xml" {
-		t.Errorf("formato %s, principal %s", doc.Format(), doc.MainPart())
+		t.Errorf("format %s, main part %s", doc.Format(), doc.MainPart())
 	}
 	rels, err := doc.Relationships(doc.MainPart())
 	if err != nil || len(rels) != 2 {
-		t.Fatalf("vínculos = %v, %v", rels, err)
+		t.Fatalf("relationships = %v, %v", rels, err)
 	}
-	if got, _ := doc.ContentType("word/media/faixa.png"); got != "image/png" {
-		t.Errorf("tipo da imagem = %q", got)
+	if got, _ := doc.ContentType("word/media/banner.png"); got != "image/png" {
+		t.Errorf("image type = %q", got)
 	}
 	if !slices.Contains(doc.Parts(), "word/header1.xml") {
-		t.Errorf("partes = %v", doc.Parts())
+		t.Errorf("parts = %v", doc.Parts())
 	}
 }
 
 func TestOdtStructure(t *testing.T) {
-	doc, err := odt.Open("testdata/minimo.odt")
+	doc, err := odt.Open("testdata/minimal.odt")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if doc.Format() != lauda.ODT || doc.MediaType() != "application/vnd.oasis.opendocument.text" {
-		t.Errorf("formato %s, tipo %s", doc.Format(), doc.MediaType())
+		t.Errorf("format %s, type %s", doc.Format(), doc.MediaType())
 	}
 	if entries, err := doc.Manifest(); err != nil || len(entries) < 4 {
-		t.Errorf("manifesto = %v, %v", entries, err)
+		t.Errorf("manifest = %v, %v", entries, err)
 	}
 }
 
 // The three ways of opening give the same document.
 func TestOpenBytesAndReader(t *testing.T) {
-	data, err := os.ReadFile("testdata/minimo.docx")
+	data, err := os.ReadFile("testdata/minimal.docx")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -191,12 +191,12 @@ func TestOpenBytesAndReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(a.Bytes(), b.Bytes()) {
-		t.Error("resultados diferentes")
+		t.Error("different results")
 	}
 }
 
 func TestSaveFileOverTheSource(t *testing.T) {
-	data, err := os.ReadFile("testdata/minimo.odt")
+	data, err := os.ReadFile("testdata/minimal.odt")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestSaveFileOverTheSource(t *testing.T) {
 	// No temporary file is left behind.
 	entries, _ := os.ReadDir(filepath.Dir(path))
 	if len(entries) != 1 {
-		t.Errorf("sobraram arquivos: %v", entries)
+		t.Errorf("files left behind: %v", entries)
 	}
 }
 
@@ -246,25 +246,25 @@ func TestRejectsWhatIsNotTheFormat(t *testing.T) {
 		"xl/workbook.xml":     `<workbook/>`,
 	})
 	if _, err := docx.OpenBytes(spreadsheet); !errors.Is(err, lauda.ErrWrongFormat) {
-		t.Errorf("planilha como docx: %v", err)
+		t.Errorf("spreadsheet as docx: %v", err)
 	}
-	if _, err := docx.Open("testdata/minimo.odt"); !errors.Is(err, lauda.ErrWrongFormat) {
-		t.Errorf("odt como docx: %v", err)
+	if _, err := docx.Open("testdata/minimal.odt"); !errors.Is(err, lauda.ErrWrongFormat) {
+		t.Errorf("odt as docx: %v", err)
 	}
-	if _, err := odt.Open("testdata/minimo.docx"); !errors.Is(err, lauda.ErrWrongFormat) {
-		t.Errorf("docx como odt: %v", err)
+	if _, err := odt.Open("testdata/minimal.docx"); !errors.Is(err, lauda.ErrWrongFormat) {
+		t.Errorf("docx as odt: %v", err)
 	}
-	if _, err := docx.OpenBytes([]byte("não é zip")); !errors.Is(err, lauda.ErrNotZip) {
-		t.Errorf("texto: %v", err)
+	if _, err := docx.OpenBytes([]byte("not a zip")); !errors.Is(err, lauda.ErrNotZip) {
+		t.Errorf("plain text: %v", err)
 	}
-	if _, err := docx.Open("testdata/minimo.docx", lauda.WithLimits(lauda.Limits{MaxPackageSize: 10})); !errors.Is(err, lauda.ErrTooLarge) {
-		t.Errorf("limite: %v", err)
+	if _, err := docx.Open("testdata/minimal.docx", lauda.WithLimits(lauda.Limits{MaxPackageSize: 10})); !errors.Is(err, lauda.ErrTooLarge) {
+		t.Errorf("limit: %v", err)
 	}
 	encrypted := zipOf(t, map[string]string{
 		"META-INF/manifest.xml": `<m:manifest xmlns:m="x"><m:file-entry m:full-path="content.xml"><m:encryption-data/></m:file-entry></m:manifest>`,
-		"content.xml":           "cifrado",
+		"content.xml":           "encrypted",
 	})
 	if _, err := odt.OpenBytes(encrypted); !errors.Is(err, lauda.ErrEncrypted) {
-		t.Errorf("com senha: %v", err)
+		t.Errorf("with password: %v", err)
 	}
 }

@@ -1,6 +1,6 @@
 // Package lauda holds what .docx and .odt documents have in common: the
 // interfaces, the options and the errors. To open a document use the package
-// of its format, lauda/docx or lauda/odt.
+// of its format, github.com/gtcesar/lauda/docx or .../odt.
 //
 // Documents can be opened, saved without losing content, read as text and
 // filled from template marks written as ${name}. Paragraphs, tables, images,

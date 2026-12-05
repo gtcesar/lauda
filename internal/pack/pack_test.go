@@ -72,11 +72,11 @@ func TestUnchangedPartsKeepTheSameCompressedBytes(t *testing.T) {
 
 	want, got := rawParts(t, original), rawParts(t, saved)
 	if len(got) != len(want) {
-		t.Fatalf("partes: %d, quero %d", len(got), len(want))
+		t.Fatalf("parts: %d, want %d", len(got), len(want))
 	}
 	for name := range want {
 		if got[name] != want[name] {
-			t.Errorf("%s mudou", name)
+			t.Errorf("%s changed", name)
 		}
 	}
 }
@@ -86,7 +86,7 @@ func TestMimetypeGoesFirstStoredWithoutExtra(t *testing.T) {
 
 	// The specification fixes the positions: name at byte 30, content at byte 38.
 	if string(saved[30:38]) != "mimetype" || !bytes.HasPrefix(saved[38:], []byte("application/x-teste")) {
-		t.Fatalf("mimetype fora do lugar: %q", saved[:60])
+		t.Fatalf("mimetype out of place: %q", saved[:60])
 	}
 }
 
@@ -95,21 +95,21 @@ func TestSetReplacesAndAdds(t *testing.T) {
 	if err := p.Set("a.xml", []byte("<b/>")); err != nil {
 		t.Fatal(err)
 	}
-	if err := p.Set("novo/c.xml", []byte("<c/>")); err != nil {
+	if err := p.Set("new/c.xml", []byte("<c/>")); err != nil {
 		t.Fatal(err)
 	}
 	if err := p.Set("A.XML", nil); !errors.Is(err, ErrUnsafeName) {
-		t.Errorf("nome repetido: %v", err)
+		t.Errorf("repeated name: %v", err)
 	}
 
 	again := open(t, save(t, p))
-	for name, want := range map[string]string{"a.xml": "<b/>", "novo/c.xml": "<c/>"} {
+	for name, want := range map[string]string{"a.xml": "<b/>", "new/c.xml": "<c/>"} {
 		if got, err := again.Read(name); err != nil || string(got) != want {
 			t.Errorf("%s = %q, %v", name, got, err)
 		}
 	}
-	if _, err := again.Read("nada"); !errors.Is(err, ErrPartNotFound) {
-		t.Errorf("parte ausente: %v", err)
+	if _, err := again.Read("nothing"); !errors.Is(err, ErrPartNotFound) {
+		t.Errorf("missing part: %v", err)
 	}
 }
 
@@ -120,21 +120,21 @@ func TestRejects(t *testing.T) {
 		limits Limits
 		want   error
 	}{
-		"não é zip":       {[]byte("texto"), Limits{}, ErrNotZip},
-		"sobe pasta":      {build(t, file{"../x", ""}), Limits{}, ErrUnsafeName},
-		"absoluto":        {build(t, file{"/x", ""}), Limits{}, ErrUnsafeName},
-		"barra invertida": {build(t, file{`a\..\x`, ""}), Limits{}, ErrUnsafeName},
-		"repetido":        {build(t, file{"a", ""}, file{"A", ""}), Limits{}, ErrUnsafeName},
-		"arquivos demais": {build(t, file{"a", ""}, file{"b", ""}), Limits{MaxEntries: 1}, ErrTooLarge},
-		"parte grande":    {build(t, file{"a", "12345"}), Limits{MaxPartSize: 4}, ErrTooLarge},
-		"total grande":    {build(t, file{"a", "123"}, file{"b", "123"}), Limits{MaxTotalSize: 5}, ErrTooLarge},
-		"pacote grande":   {build(t, file{"a", "123"}), Limits{MaxPackageSize: 10}, ErrTooLarge},
-		"zip bomb":        {build(t, file{"a", big}), Limits{}, ErrTooLarge},
+		"not a zip":      {[]byte("text"), Limits{}, ErrNotZip},
+		"parent folder":  {build(t, file{"../x", ""}), Limits{}, ErrUnsafeName},
+		"absolute":       {build(t, file{"/x", ""}), Limits{}, ErrUnsafeName},
+		"backslash":      {build(t, file{`a\..\x`, ""}), Limits{}, ErrUnsafeName},
+		"duplicate":      {build(t, file{"a", ""}, file{"A", ""}), Limits{}, ErrUnsafeName},
+		"too many files": {build(t, file{"a", ""}, file{"b", ""}), Limits{MaxEntries: 1}, ErrTooLarge},
+		"large part":     {build(t, file{"a", "12345"}), Limits{MaxPartSize: 4}, ErrTooLarge},
+		"large total":    {build(t, file{"a", "123"}, file{"b", "123"}), Limits{MaxTotalSize: 5}, ErrTooLarge},
+		"large package":  {build(t, file{"a", "123"}), Limits{MaxPackageSize: 10}, ErrTooLarge},
+		"zip bomb":       {build(t, file{"a", big}), Limits{}, ErrTooLarge},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			if _, err := Open(tc.data, tc.limits); !errors.Is(err, tc.want) {
-				t.Errorf("erro = %v, quero %v", err, tc.want)
+				t.Errorf("error = %v, want %v", err, tc.want)
 			}
 		})
 	}
@@ -142,11 +142,11 @@ func TestRejects(t *testing.T) {
 
 func TestRelationshipsAndContentTypes(t *testing.T) {
 	p := open(t, build(t,
-		file{ContentTypesName, `<Types><Default Extension="PNG" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="tipo/doc"/></Types>`},
+		file{ContentTypesName, `<Types><Default Extension="PNG" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="type/doc"/></Types>`},
 		file{"word/_rels/document.xml.rels", `<Relationships><Relationship Id="r1" Type="img" Target="media/a.png"/><Relationship Id="r2" Type="link" Target="https://example.com" TargetMode="External"/></Relationships>`},
 	))
 
-	for name, want := range map[string]string{"word/document.xml": "tipo/doc", "word/media/a.png": "image/png", "x.zzz": ""} {
+	for name, want := range map[string]string{"word/document.xml": "type/doc", "word/media/a.png": "image/png", "x.zzz": ""} {
 		if got, err := p.ContentType(name); err != nil || got != want {
 			t.Errorf("ContentType(%s) = %q, %v", name, got, err)
 		}
@@ -157,13 +157,13 @@ func TestRelationshipsAndContentTypes(t *testing.T) {
 		t.Fatalf("rels = %v, %v", rels, err)
 	}
 	if got := ResolveTarget("word/document.xml", rels[0]); got != "word/media/a.png" {
-		t.Errorf("destino = %q", got)
+		t.Errorf("target = %q", got)
 	}
 	if !rels[1].External || ResolveTarget("word/document.xml", rels[1]) != "" {
-		t.Errorf("externo = %+v", rels[1])
+		t.Errorf("external = %+v", rels[1])
 	}
-	if got := ResolveTarget("word/document.xml", Relationship{Target: "../../fora"}); got != "" {
-		t.Errorf("fuga do pacote = %q", got)
+	if got := ResolveTarget("word/document.xml", Relationship{Target: "../../outside"}); got != "" {
+		t.Errorf("escape from the package = %q", got)
 	}
 }
 

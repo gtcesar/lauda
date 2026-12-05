@@ -72,21 +72,21 @@ func text(t *testing.T, doc lauda.Document) string {
 
 func TestDocxJoinsAMarkSplitIntoRuns(t *testing.T) {
 	doc := docxWith(t,
-		`<w:p><w:r><w:t xml:space="preserve">Cliente: $</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:rPr><w:b/></w:rPr><w:t>{no</w:t></w:r><w:r><w:t>me} fim</w:t></w:r></w:p>`,
-		`<w:p><w:r><w:t>${nome}</w:t></w:r></w:p>`)
+		`<w:p><w:r><w:t xml:space="preserve">Customer: $</w:t></w:r><w:proofErr w:type="spellStart"/><w:r><w:rPr><w:b/></w:rPr><w:t>{na</w:t></w:r><w:r><w:t>me} end</w:t></w:r></w:p>`,
+		`<w:p><w:r><w:t>${name}</w:t></w:r></w:p>`)
 
 	names, err := doc.Variables()
-	if err != nil || !slices.Equal(names, []string{"nome"}) {
-		t.Fatalf("variáveis = %v, %v", names, err)
+	if err != nil || !slices.Equal(names, []string{"name"}) {
+		t.Fatalf("variables = %v, %v", names, err)
 	}
-	if n := fill(t, doc, map[string]string{"${nome}": "Ana & Cia"}); n != 2 {
-		t.Errorf("trocas = %d", n)
+	if n := fill(t, doc, map[string]string{"${name}": "Anna & Co"}); n != 2 {
+		t.Errorf("replaced = %d", n)
 	}
-	if got := text(t, doc); got != "Ana & Cia\nCliente: Ana & Cia fim" {
-		t.Errorf("texto = %q", got)
+	if got := text(t, doc); got != "Anna & Co\nCustomer: Anna & Co end" {
+		t.Errorf("text = %q", got)
 	}
 	// The bold run stays, now empty: the value takes the format where the mark began.
-	if got := part(t, doc, "word/document.xml"); !strings.Contains(got, `Cliente: Ana &amp; Cia</w:t>`) || !strings.Contains(got, `<w:b/>`) {
+	if got := part(t, doc, "word/document.xml"); !strings.Contains(got, `Customer: Anna &amp; Co</w:t>`) || !strings.Contains(got, `<w:b/>`) {
 		t.Errorf("xml = %s", got)
 	}
 }
@@ -106,7 +106,7 @@ func TestValuesAreNeverFilledAgain(t *testing.T) {
 	doc := docxWith(t, `<w:p><w:r><w:t>${a} ${b} ${c}</w:t></w:r></w:p>`, "")
 	fill(t, doc, map[string]string{"a": "${b}", "b": "2"})
 	if got := text(t, doc); got != "${b} 2 ${c}" {
-		t.Errorf("texto = %q", got)
+		t.Errorf("text = %q", got)
 	}
 }
 
@@ -119,22 +119,22 @@ func TestDocxLeavesWhatIsNotAMark(t *testing.T) {
 	before := part(t, doc, "word/document.xml")
 
 	if names, _ := doc.Variables(); len(names) != 0 {
-		t.Errorf("variáveis = %v", names)
+		t.Errorf("variables = %v", names)
 	}
 	fill(t, doc, map[string]string{"ab": "1", "x": "2", "y": "3", "cd": "4"})
 	if part(t, doc, "word/document.xml") != before {
-		t.Error("documento mudou")
+		t.Error("document changed")
 	}
 }
 
 func TestDocxFillsBothCopiesOfATextBox(t *testing.T) {
-	box := `<w:txbxContent><w:p><w:r><w:t>${caixa}</w:t></w:r></w:p></w:txbxContent>`
+	box := `<w:txbxContent><w:p><w:r><w:t>${box}</w:t></w:r></w:p></w:txbxContent>`
 	body := `<w:p><w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="wps">` +
 		box + `</mc:Choice><mc:Fallback>` + box + `</mc:Fallback></mc:AlternateContent></w:r></w:p>`
 	doc := docxWith(t, body, "")
 
-	if n := fill(t, doc, map[string]string{"caixa": "ok"}); n != 1 {
-		t.Errorf("trocas contadas = %d", n)
+	if n := fill(t, doc, map[string]string{"box": "ok"}); n != 1 {
+		t.Errorf("counted = %d", n)
 	}
 	if got := part(t, doc, "word/document.xml"); strings.Count(got, ">ok<") != 2 {
 		t.Errorf("xml = %s", got)
@@ -142,30 +142,30 @@ func TestDocxFillsBothCopiesOfATextBox(t *testing.T) {
 }
 
 func TestOdtMarksSpansAndSpaces(t *testing.T) {
-	doc := odtWith(t, `<text:h>Pedido ${num}</text:h><text:p>Olá $<text:span text:style-name="T1">{no</text:span>me}<text:s text:c="2"/>fim</text:p>`)
+	doc := odtWith(t, `<text:h>Order ${num}</text:h><text:p>Hello $<text:span text:style-name="T1">{na</text:span>me}<text:s text:c="2"/>end</text:p>`)
 
 	names, err := doc.Variables()
-	if err != nil || !slices.Equal(names, []string{"num", "nome"}) {
-		t.Fatalf("variáveis = %v, %v", names, err)
+	if err != nil || !slices.Equal(names, []string{"num", "name"}) {
+		t.Fatalf("variables = %v, %v", names, err)
 	}
-	fill(t, doc, map[string]string{"num": "7", "nome": " Ana   Lima\nfim\t<ok>"})
+	fill(t, doc, map[string]string{"num": "7", "name": " Anna   Lee\nend\t<ok>"})
 
-	if got := text(t, doc); got != "Pedido 7\nOlá  Ana   Lima\nfim\t<ok>  fim" {
-		t.Errorf("texto = %q", got)
+	if got := text(t, doc); got != "Order 7\nHello  Anna   Lee\nend\t<ok>  end" {
+		t.Errorf("text = %q", got)
 	}
 	got := part(t, doc, "content.xml")
 	for _, want := range []string{`<text:line-break/>`, `<text:tab/>`, `<text:s text:c="2"/>`, `&lt;ok&gt;`} {
 		if !strings.Contains(got, want) {
-			t.Errorf("falta %s em %s", want, got)
+			t.Errorf("missing %s in %s", want, got)
 		}
 	}
 }
 
 // Line breaks used only to indent the XML must not become real breaks.
 func TestOdtIgnoresFormattingWhiteSpace(t *testing.T) {
-	doc := odtWith(t, "<text:p>um\n      dois ${v}</text:p>")
+	doc := odtWith(t, "<text:p>one\n      two ${v}</text:p>")
 	fill(t, doc, map[string]string{"v": "3"})
-	if got := part(t, doc, "content.xml"); !strings.Contains(got, "<text:p>um dois 3</text:p>") {
+	if got := part(t, doc, "content.xml"); !strings.Contains(got, "<text:p>one two 3</text:p>") {
 		t.Errorf("xml = %s", got)
 	}
 }
@@ -183,7 +183,7 @@ func TestTemplates(t *testing.T) {
 		}
 		values := map[string]string{}
 		for _, name := range names {
-			values[name] = "valor de " + name
+			values[name] = "amount of " + name
 		}
 		fill(t, doc, values)
 
@@ -192,7 +192,7 @@ func TestTemplates(t *testing.T) {
 			t.Fatal(err)
 		}
 		if left, _ := doc.Variables(); len(left) != 0 || len(names) < 4 {
-			t.Errorf("%s: marcas %v, sobraram %v", path, names, left)
+			t.Errorf("%s: marks %v, left %v", path, names, left)
 		}
 	}
 }

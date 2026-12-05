@@ -47,7 +47,7 @@ func main() {
 		log.Fatal(err)
 	}
 	if err := doc.DefineStyle(lauda.NamedStyle{
-		Name:      "Nota",
+		Name:      "Remark",
 		Paragraph: lauda.ParagraphStyle{IndentLeft: lauda.Cm(0.5), SpaceBefore: lauda.Pt(6)},
 		Text:      lauda.TextStyle{Italic: true, Size: 9, Color: "757575"},
 	}); err != nil {
@@ -64,81 +64,81 @@ func main() {
 		log.Fatal(err)
 	}
 	header.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignRight}).
-		AddText("Relatório nº 001 — exemplo", lauda.TextStyle{Size: 9, Color: "757575"})
+		AddText("Report no. 001 — sample", lauda.TextStyle{Size: 9, Color: "757575"})
 	footer, err := page.Footer()
 	if err != nil {
 		log.Fatal(err)
 	}
 	footer.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
-		AddText("Página ").AddPageNumber().AddText(" de ").AddPageCount()
+		AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
 
 	body.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter, SpaceAfter: lauda.Pt(12)}).
-		AddText("Relatório de inspeção", lauda.TextStyle{Bold: true, Size: 18, Color: "1565C0"})
+		AddText("Inspection report", lauda.TextStyle{Bold: true, Size: 18, Color: "1565C0"})
 
 	body.AddParagraph(lauda.ParagraphStyle{SpaceAfter: lauda.Pt(8)}).
-		AddText("Cliente: ").
-		AddText("Empresa Fictícia Ltda.", lauda.TextStyle{Bold: true}).
-		AddText(" (dados inventados)", lauda.TextStyle{Italic: true, Color: "757575"})
+		AddText("Customer: ").
+		AddText("Fictitious Company Ltd.", lauda.TextStyle{Bold: true}).
+		AddText(" (made-up data)", lauda.TextStyle{Italic: true, Color: "757575"})
 
 	// The headings are collected on save, so the table of contents comes first.
-	body.AddTOC(lauda.TOCStyle{Title: "Sumário"})
-	body.AddHeading(2, "Itens inspecionados")
+	body.AddTOC(lauda.TOCStyle{Title: "Contents"})
+	body.AddHeading(2, "Inspected items")
 
 	table := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Align: lauda.AlignCenter, Borders: true})
 	title := lauda.CellStyle{Background: "BBDEFB", VAlign: lauda.VAlignMiddle}
 	bold := lauda.TextStyle{Bold: true}
 
 	head := table.AddRow(lauda.RowStyle{Header: true})
-	head.AddCell(lauda.Cm(5), title).AddText("Setor", bold)
+	head.AddCell(lauda.Cm(5), title).AddText("Area", bold)
 	head.AddCell(lauda.Cm(8), title).AddText("Item", bold)
-	head.AddCell(lauda.Cm(4), title).AddText("Resultado", bold)
+	head.AddCell(lauda.Cm(4), title).AddText("Result", bold)
 
 	// "Oficina" covers two rows, so the second row has only two cells.
 	first := table.AddRow()
-	first.AddCell(lauda.Cm(5), lauda.CellStyle{RowSpan: 2, VAlign: lauda.VAlignMiddle}).AddText("Oficina")
+	first.AddCell(lauda.Cm(5), lauda.CellStyle{RowSpan: 2, VAlign: lauda.VAlignMiddle}).AddText("Workshop")
 	// A footnote appears at the foot of the page of its number.
-	first.AddCell(lauda.Cm(8)).AddText("Talha elétrica").
-		AddFootnote().AddText("Equipamento fictício, criado para o exemplo.")
-	first.AddCell(lauda.Cm(4)).AddText("Aprovado")
+	first.AddCell(lauda.Cm(8)).AddText("Electric hoist").
+		AddFootnote().AddText("Fictitious equipment, made up for the example.")
+	first.AddCell(lauda.Cm(4)).AddText("Approved")
 	second := table.AddRow()
-	second.AddCell(lauda.Cm(8)).AddText("Olhal giratório")
+	second.AddCell(lauda.Cm(8)).AddText("Swivel eye")
 	// A comment for the reviewer, beside the text.
-	second.AddCell(lauda.Cm(4)).AddText("Reprovado", lauda.TextStyle{Bold: true, Color: "C62828"}).
-		AddComment("Revisor fictício").AddText("Confirmar a medição antes de emitir.")
+	second.AddCell(lauda.Cm(4)).AddText("Rejected", lauda.TextStyle{Bold: true, Color: "C62828"}).
+		AddComment("Fictitious reviewer").AddText("Confirm the measurement before issuing.")
 
 	total := table.AddRow()
 	total.AddCell(lauda.Cm(13), lauda.CellStyle{ColSpan: 2}).
-		AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignRight}).AddText("Total de itens", bold)
+		AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignRight}).AddText("Total items", bold)
 	total.AddCell(lauda.Cm(4)).AddText("2")
 
 	// A mark that sits alone in its paragraph can become any content.
-	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12)}).AddText("Observações:", bold)
-	body.AddText("${observacoes}")
-	if _, err := doc.SetBlock("observacoes", func(c lauda.Container) {
-		c.AddText("Prazo: 10 dias.\nPagamento à vista.")
+	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12)}).AddText("Notes:", bold)
+	body.AddText("${remarks}")
+	if _, err := doc.SetBlock("remarks", func(c lauda.Container) {
+		c.AddText("Deadline: 10 days.\nPayment in cash.")
 		box := c.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Borders: true})
 		box.AddRow(lauda.RowStyle{Height: lauda.Cm(2)}).
 			AddCell(lauda.Cm(17), lauda.CellStyle{VAlign: lauda.VAlignBottom}).
-			AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).AddText("Assinatura do responsável")
+			AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).AddText("Signature of the person in charge")
 	}); err != nil {
 		log.Fatal(err)
 	}
 
 	// A bookmark gives links somewhere to go.
-	body.AddHeading(2, "Recomendações").AddBookmark("recomendacoes")
+	body.AddHeading(2, "Recommendations").AddBookmark("recommendations")
 	steps := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
-	steps.AddItem().AddText("Substituir o olhal giratório.")
-	steps.AddItem(1).AddText("Usar peça do mesmo fabricante.")
-	steps.AddItem(1).AddText("Registrar o número de série.")
-	steps.AddItem().AddText("Agendar nova inspeção.")
+	steps.AddItem().AddText("Replace the swivel eye.")
+	steps.AddItem(1).AddText("Use a part from the same maker.")
+	steps.AddItem(1).AddText("Record the serial number.")
+	steps.AddItem().AddText("Schedule a new inspection.")
 	items := body.AddList()
-	items.AddItem().AddText("Manter a área isolada.")
-	items.AddItem().AddText("Avisar o responsável.")
-	body.AddParagraph(lauda.ParagraphStyle{Style: "Nota"}).AddText("Prazos contados a partir da emissão.")
+	items.AddItem().AddText("Keep the area isolated.")
+	items.AddItem().AddText("Tell the person in charge.")
+	body.AddParagraph(lauda.ParagraphStyle{Style: "Remark"}).AddText("Deadlines count from the date of issue.")
 
 	// A gallery: a table without borders, one picture per cell. The pictures
 	// are drawn here so the example needs no files.
-	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12), SpaceAfter: lauda.Pt(6)}).AddText("Registro fotográfico:", bold)
+	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12), SpaceAfter: lauda.Pt(6)}).AddText("Photo record:", bold)
 	gallery := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Align: lauda.AlignCenter}).AddRow()
 	for _, c := range []color.RGBA{{R: 21, G: 101, B: 192, A: 255}, {R: 46, G: 125, B: 50, A: 255}, {R: 198, G: 40, B: 40, A: 255}} {
 		gallery.AddCell(lauda.Cm(17.0/3)).
@@ -147,8 +147,8 @@ func main() {
 	}
 
 	// A mark in the middle of a sentence becomes an image; the text stays.
-	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12)}).AddText("Código de conferência: ${codigo}")
-	if _, err := doc.SetImage("codigo", checkerboard(), lauda.ImageStyle{Width: lauda.Px(60)}); err != nil {
+	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12)}).AddText("Verification code: ${code}")
+	if _, err := doc.SetImage("code", checkerboard(), lauda.ImageStyle{Width: lauda.Px(60)}); err != nil {
 		log.Fatal(err)
 	}
 
@@ -156,10 +156,10 @@ func main() {
 	if _, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape}); err != nil {
 		log.Fatal(err)
 	}
-	body.AddHeading(2, "Anexo em paisagem")
+	body.AddHeading(2, "Landscape appendix")
 	body.AddParagraph().
-		AddText("Voltar às ").AddLink("#recomendacoes", "recomendações").
-		AddText(" ou abrir o ").AddLink("https://example.com", "manual").AddText(".")
+		AddText("Back to the ").AddLink("#recommendations", "recommendations").
+		AddText(" or open the ").AddLink("https://example.com", "manual").AddText(".")
 
 	if err := doc.SaveFile(os.Args[1]); err != nil {
 		log.Fatal(err)

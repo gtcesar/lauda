@@ -2,30 +2,60 @@
 
 # 📄 Lauda
 
-**Word (`.docx`) and OpenDocument (`.odt`) documents in pure Go.**
+**Word (`.docx`) and OpenDocument (`.odt`) documents in pure Go.**<br>
+Fill templates, write reports, review documents — one API, two formats.
 
 ![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-early%20development-orange)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-blue)
+![License](https://img.shields.io/badge/license-MIT-green)
+![Status](https://img.shields.io/badge/status-pre--1.0-orange)
+
+<br>
+
+<img src="docs/sample-report.png" width="520" alt="Inspection report created by Lauda: header, table of contents, table with merged cells, lists, pictures and a footnote">
+
+<sub>Made by <a href="examples/report/main.go"><code>examples/report</code></a>, as <code>.odt</code>, and opened in LibreOffice.</sub>
 
 </div>
 
 ---
 
-*Lauda* is Portuguese for a page of text. 
+> *Lauda* is Portuguese for a page of text.
+
+## 📚 Contents
+
+[Why](#-why) · [Install](#-install) · [Fill a template](#-fill-a-template) ·
+[Write a document](#-write-a-document) · [Images](#%EF%B8%8F-images) ·
+[Pages](#-pages-headers-and-footers) · [Styles and lists](#-styles-and-lists) ·
+[Links, notes, contents](#-links-notes-and-table-of-contents) ·
+[Review and forms](#-review-and-forms) · [Errors](#%EF%B8%8F-errors) ·
+[Formats](#%EF%B8%8F-where-the-formats-differ) · [How it works](#-how-it-works) ·
+[Status](#%EF%B8%8F-status-and-roadmap)
 
 ## ✨ Why
 
-- **Two formats, one contract.** `.docx` and `.odt` satisfy the same Go interface.
-- **Nothing gets lost.** What the library does not understand is written back as it was.
-  Parts you did not touch are copied byte for byte.
-- **Standard library only.** No CGO, no LibreOffice, no Word needed to run.
-- **Safe by default.** Limits against oversized files, zip bombs and path tricks.
+| | |
+|---|---|
+| 🔁 **One code, two formats** | The same function writes a `.docx` or an `.odt`. |
+| 🧷 **Nothing gets lost** | What the library does not understand is written back as it was. Parts you did not touch are copied byte for byte. |
+| 📦 **Standard library only** | No CGO, no LibreOffice, no Word, no third-party modules. |
+| 🛡️ **Careful with strangers' files** | Limits against oversized packages, zip bombs, path tricks and XML tricks. |
 
-## 🚀 Quick start
+## 📥 Install
 
-Write marks such as `${customer}` in a document made with Word or LibreOffice, then:
+```bash
+go get github.com/gtcesar/lauda
+```
+
+| Package | What it does |
+|---|---|
+| `github.com/gtcesar/lauda` | common interfaces, options, measures and errors |
+| `github.com/gtcesar/lauda/docx` | Word documents |
+| `github.com/gtcesar/lauda/odt` | OpenDocument text |
+
+## 🔤 Fill a template
+
+Write marks such as `${customer}` in a document made with Word or LibreOffice. Then:
 
 ```go
 package main
@@ -54,41 +84,30 @@ func main() {
 }
 ```
 
-Try it with the included templates:
-
-```bash
-go run ./examples/fill testdata/template.docx
-go run ./examples/fill testdata/template.docx examples/output.docx cliente="Acme Ltd."
-```
-
-## 🔤 Template marks
-
 | Method | What it does |
 |---|---|
 | `Text()` | text of the document, one paragraph per line |
 | `Variables()` | names of the marks found |
 | `SetValue(name, value)` | fills every `${name}` |
 | `SetValues(map)` | fills several marks in one pass |
+| `SetImage(name, data)` | puts a picture where the mark is |
+| `SetBlock(name, build)` | replaces a mark that is alone in its paragraph with any content |
 
-- Marks split into several runs by the editor are found.
+- Marks that the editor split into pieces are still found.
 - Body, headers, footers, tables, text boxes, notes and comments are covered.
-- Values are escaped; line breaks and tabs become real ones.
-- A value that looks like a mark is not filled again.
+- Values are escaped, and a value that looks like a mark is not filled again.
 
-## 🧱 Creating content
+Try it with the templates in the repository:
 
-Everything from here on works the same in both formats. `lauda.Editor` is the interface
-both satisfy, so one function can write a `.docx` or an `.odt`:
-
-```go
-func report(doc lauda.Editor) error { /* ... */ }
-
-word, _ := docx.New()
-open, _ := odt.New()
+```bash
+go run ./examples/fill testdata/template.docx
+go run ./examples/fill testdata/template.docx examples/output.docx customer="Acme Ltd."
 ```
 
+## 🧱 Write a document
+
 ```go
-doc, err := docx.New() // or docx.Open an existing file
+doc, err := docx.New() // or odt.New(); docx.Open adds to an existing file
 if err != nil {
 	return err
 }
@@ -97,55 +116,59 @@ if err != nil {
 	return err
 }
 
-body.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
-	AddText("Inspection report", lauda.TextStyle{Bold: true, Size: 18})
+body.AddHeading(1, "Inspection report")
+body.AddParagraph(lauda.ParagraphStyle{SpaceAfter: lauda.Pt(8)}).
+	AddText("Customer: ").
+	AddText("Acme Ltd.", lauda.TextStyle{Bold: true, Color: "1565C0"})
 
-table := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Borders: true})
+table := body.AddTable(lauda.TableStyle{Width: lauda.Cm(16), Borders: true})
 row := table.AddRow(lauda.RowStyle{Header: true})
-row.AddCell(lauda.Cm(12)).AddText("Item")
-row.AddCell(lauda.Cm(5)).AddText("Result")
+row.AddCell(lauda.Cm(6), lauda.CellStyle{Background: "BBDEFB"}).AddText("Item")
+row.AddCell(lauda.Cm(10)).AddText("Result")
+
+// A mark that is alone in its paragraph can become any content.
+doc.SetBlock("remarks", func(c lauda.Container) {
+	c.AddText("Payment in cash.")
+})
 
 return doc.SaveFile("report.docx")
 ```
 
-A mark that sits alone in its paragraph can be replaced by any content:
+`lauda.Editor` is the interface both formats satisfy:
 
 ```go
-doc.SetBlock("items", func(c lauda.Container) {
-	c.AddTable(lauda.TableStyle{Borders: true}).AddRow().AddCell(lauda.Cm(8)).AddText("Hoist")
-})
+func write(doc lauda.Editor) error { /* works for .docx and .odt */ }
 ```
 
-Cells can span columns and rows (`CellStyle{ColSpan: 2}`, `CellStyle{RowSpan: 3}`); the
-covered cells are filled in for you. Full example: `go run ./examples/report examples/output.docx` (or `output.odt`).
+The body, a table cell, a header and the place of a mark are all a `Container`, so they
+accept the same content.
 
 ## 🖼️ Images
 
-PNG, JPEG and GIF, given as bytes, so they can come from disk, a database or a request.
+PNG, JPEG and GIF, given as bytes:
 
 ```go
-// Replace a mark with an image, keeping the text around it.
-doc.SetImage("signature", signature, lauda.ImageStyle{Width: lauda.Px(160), Height: lauda.Px(60)})
+photo, err := os.ReadFile("photo.jpg")
+if err != nil {
+	return err
+}
 
-// Add an image to the body, a cell or a paragraph.
-body.AddImage(photo, lauda.ImageStyle{Width: lauda.Cm(8)})
+// In the place of ${photo}, wherever it is: body, table, header or footer.
+doc.SetImage("photo", photo, lauda.ImageStyle{Width: lauda.Cm(6)})
+
+// Or as new content; a cell per picture makes a gallery.
+cell.AddImage(photo, lauda.ImageStyle{Height: lauda.Cm(4)})
 ```
 
-| Size given | Result |
-|---|---|
-| none | pixel size at 96 dpi, reduced to the page text width if wider |
-| `Width` or `Height` | the other side follows the proportion |
-| both | fitted inside that box, without distortion |
-| both and `Stretch` | exactly that size |
+- Without a size the picture keeps its pixel size, reduced to fit the page.
+- With only `Width` or `Height` the proportion is kept. With both, it fits inside that box;
+  set `Stretch` to use the exact size.
+- The same picture used many times is stored once. Large photos are not resampled.
 
-A photo gallery is a table without borders built with `SetBlock`. Images are stored as
-given: the library does not resize pixels or apply the EXIF orientation of a camera, so
-prepare large photos first. An image repeated many times is stored only once.
-
-## 📄 Pages, headers and footers
+## 📐 Pages, headers and footers
 
 ```go
-page, err := doc.Section() // the last section, usually the only one
+page, err := doc.Section()
 if err != nil {
 	return err
 }
@@ -154,51 +177,38 @@ page.SetPage(lauda.PageStyle{
 	Margins: &lauda.Margins{Top: lauda.Cm(2.5), Right: lauda.Cm(2), Bottom: lauda.Cm(2), Left: lauda.Cm(3)},
 })
 
-footer, err := page.Footer()
+footer, err := page.Footer() // or Header(); lauda.FirstPage and lauda.EvenPages too
 if err != nil {
 	return err
 }
-footer.AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
-	AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
+footer.AddParagraph().AddText("Page ").AddPageNumber().AddText(" of ").AddPageCount()
 
-// A new page with its own setup.
+// What comes next starts on a new, landscape page.
 doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 ```
-
-- A header or footer is an ordinary container: text, tables and images work in it.
-- If the template already has one, new content goes at its end.
-- A new section shows the headers of the previous one until it asks for its own. The same
-  header may be shared by several sections, so changing it changes all of them.
-- `Header(lauda.FirstPage)` and `Header(lauda.EvenPages)` turn on a different first page or
-  even pages. Those pages then show **only** what you put in them, for the header **and**
-  the footer, so repeat the page number there if you want it.
-- `doc.Sections()` lists all the sections of an existing document.
 
 ## 🎨 Styles and lists
 
 ```go
 doc.SetDefaultText(lauda.TextStyle{Font: "Arial", Size: 11})
 doc.DefineStyle(lauda.NamedStyle{
-	Name:      "Note",
+	Name:      "Remark",
 	Paragraph: lauda.ParagraphStyle{IndentLeft: lauda.Cm(0.5)},
 	Text:      lauda.TextStyle{Italic: true, Color: "757575"},
 })
 
 body.AddHeading(1, "Findings")
-body.AddParagraph(lauda.ParagraphStyle{Style: "Note"}).AddText("Dates count from issue.")
+body.AddParagraph(lauda.ParagraphStyle{Style: "Remark"}).AddText("Dates count from issue.")
 
 steps := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
 steps.AddItem().AddText("Replace the swivel eye.")
-steps.AddItem(1).AddText("Use the same manufacturer.")
+steps.AddItem(1).AddText("Use the same maker.") // one level in
 ```
 
-- A style of the document is found by its name or id. `doc.Styles()` lists them; using one
-  that does not exist is an error when saving.
+- A style is found by its name or id; `doc.Styles()` lists them.
 - `DefineStyle` with the name of an existing style replaces its whole definition.
-- `AddHeading` uses the heading style of the document, or creates it.
 - `SetDefaultText` is the base of the document: styles that set a font or size still win.
 - Each `AddList` counts on its own; levels go from 0 to 8.
-- Formatting given directly (`Bold: true`) can turn something on, not off a style.
 
 ## 🔗 Links, notes and table of contents
 
@@ -217,18 +227,17 @@ p.AddFootnote().AddText("Fictitious test.")
 p.AddEndnote().AddText("Shown at the end of the document.")
 ```
 
-- The table of contents lists the headings of the body and is written when the document
-  is saved, so it may come before them. Each entry is a link.
+- The table of contents is written when the document is saved, so it may come before the
+  headings it lists. Each entry is a link.
 - Page numbers of the entries: LibreOffice shows them in `.odt`. In `.docx` they stay
   empty until the editor updates the table (in Word, select it and press F9).
 - Bookmark names start with a letter and have letters, digits and `_`, up to 40.
-- `AddFootnote` and `AddEndnote` return the paragraph of the note. Notes are accepted
-  only in the body, not in headers, footers or other notes.
+- Notes are accepted only in the body, not in headers, footers or other notes.
 
-## 📝 Reviewing and forms
+## 📝 Review and forms
 
 ```go
-body.AddText("Rejected").AddComment("Ana").AddText("Check the measurement.")
+body.AddText("Rejected").AddComment("Anna").AddText("Check the measurement.")
 
 comments, _ := doc.Comments() // author, date and text
 changes, _ := doc.Changes()   // pending tracked changes
@@ -236,22 +245,36 @@ doc.AcceptChanges()           // or doc.RejectChanges()
 doc.RemoveComments()
 ```
 
-- A comment covers what its paragraph holds at that point. Comments are only accepted in
-  the body.
-- The library reads, accepts and rejects tracked changes; it does not record new ones.
-- In `.odt` the formatting of before a change is not stored, so `RejectChanges` returns
-  `ErrUnsupported` if there is a change of formatting, and touches nothing.
+The library reads, accepts and rejects tracked changes; it does not record new ones.
 
-Content controls are a Word feature, so they live in `lauda/docx`:
+Content controls are a Word feature, so they live in `docx`:
 
 ```go
 doc, _ := docx.Open("form.docx")
-controls, _ := doc.Controls()            // tag, title, type and value
-doc.SetControl("client", "Acme Ltda.")  // by tag or title
+controls, _ := doc.Controls()             // tag, title, type and value
+doc.SetControl("customer", "Acme Ltd.")  // by tag or title
 ```
 
 Text, rich text, date and list controls can be filled. Check boxes, pictures, controls
 holding tables and controls bound to data return `ErrUnsupported`.
+
+## ⚠️ Errors
+
+Opening, reading and saving return errors to be checked with `errors.Is`. The methods that
+build content return no error, so calls can be chained: the first problem is kept and
+returned by `Save` or `SaveFile`.
+
+| Error | When |
+|---|---|
+| `ErrNotZip`, `ErrMalformedXML`, `ErrDTD`, `ErrTooDeep` | the file is damaged or refused |
+| `ErrTooLarge`, `ErrUnsafeName` | a safety limit was hit (see `WithLimits`) |
+| `ErrWrongFormat`, `ErrEncrypted` | not the expected format, or password protected |
+| `ErrInvalidStyle`, `ErrUnknownStyle` | a value or style name cannot be used |
+| `ErrInvalidImage`, `ErrInvalidReference` | bad image, link or bookmark |
+| `ErrUnsupported` | the library does not do this for this document |
+| `ErrPartNotFound` | the package lacks a file it refers to |
+
+A document is not safe for use by several goroutines at once; open one per request.
 
 ## ↔️ Where the formats differ
 
@@ -268,15 +291,23 @@ The code is the same; a few results are not, because the formats work differentl
 | `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
 
-## 📦 Packages
+## 🔧 How it works
 
-| Package | What it does |
-|---|---|
-| `lauda` | common interface, options and errors |
-| `lauda/docx` | Word documents |
-| `lauda/odt` | OpenDocument text |
+A `.docx` or `.odt` file is a ZIP full of XML. Lauda does not convert it into a model of
+its own and back, which would drop whatever the model does not know. It edits the XML tree
+of the file itself and rewrites only the nodes that changed.
 
-## 🗺️ Roadmap
+```text
+lauda            interfaces, options, measures, errors
+├── docx         WordprocessingML
+├── odt          OpenDocument
+└── internal
+    ├── document   behaviour both formats share
+    ├── xmltree    XML tree that keeps the original bytes
+    └── pack       ZIP, content types, manifest, safety limits
+```
+
+## 🗺️ Status and roadmap
 
 | Version | Delivery | |
 |---|---|---|
@@ -289,16 +320,19 @@ The code is the same; a few results are not, because the formats work differentl
 | 0.7 | `.odt` parity for document creation | ✅ |
 | 0.8 | links, bookmarks, notes, table of contents | ✅ |
 | 0.9 | comments, tracked changes, content controls | ✅ |
-| 1.0 | stable API | |
+| 1.0 | stable API, checked in Microsoft Word | 🚧 |
+
+**Before 1.0 the API may still change.** Results have been checked with LibreOffice and
+against the official schemas of both formats; verification in Microsoft Word is still
+pending.
 
 ## 🧪 Development
 
 ```bash
 go test ./...
+go run ./examples/report examples/output-report.docx
+go run ./examples/report examples/output-report.odt
 ```
-
-Documents saved by the tests have been opened with LibreOffice. Microsoft Word has not
-been verified yet.
 
 ## 📜 License
 

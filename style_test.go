@@ -12,32 +12,32 @@ import (
 func TestDefineAndUseStyles(t *testing.T) {
 	doc, body := blank(t)
 	if err := doc.DefineStyle(lauda.NamedStyle{
-		Name: "Texto do laudo", Next: "Texto do laudo",
+		Name: "Report text", Next: "Report text",
 		Paragraph: lauda.ParagraphStyle{Align: lauda.AlignJustify},
 		Text:      lauda.TextStyle{Font: "Arial", Size: 12},
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if err := doc.DefineStyle(lauda.NamedStyle{Name: "Alerta", Character: true, Text: lauda.TextStyle{Color: "C62828"}}); err != nil {
+	if err := doc.DefineStyle(lauda.NamedStyle{Name: "Alert", Character: true, Text: lauda.TextStyle{Color: "C62828"}}); err != nil {
 		t.Fatal(err)
 	}
-	body.AddParagraph(lauda.ParagraphStyle{Style: "texto do laudo"}).
-		AddText("a").AddText("b", lauda.TextStyle{Style: "Alerta"})
+	body.AddParagraph(lauda.ParagraphStyle{Style: "report text"}).
+		AddText("a").AddText("b", lauda.TextStyle{Style: "Alert"})
 
 	again := saved(t, doc)
 	xml := part(t, again, "word/styles.xml")
-	want := `<w:style w:type="paragraph" w:styleId="Textodolaudo"><w:name w:val="Texto do laudo"/><w:basedOn w:val="Normal"/>` +
-		`<w:next w:val="Textodolaudo"/><w:qFormat/><w:pPr><w:jc w:val="both"/></w:pPr>`
+	want := `<w:style w:type="paragraph" w:styleId="Reporttext"><w:name w:val="Report text"/><w:basedOn w:val="Normal"/>` +
+		`<w:next w:val="Reporttext"/><w:qFormat/><w:pPr><w:jc w:val="both"/></w:pPr>`
 	if !strings.Contains(xml, want) {
 		t.Error(xml)
 	}
 	got := part(t, again, "word/document.xml")
-	if !strings.Contains(got, `<w:pStyle w:val="Textodolaudo"/>`) || !strings.Contains(got, `<w:rStyle w:val="Alerta"/>`) {
+	if !strings.Contains(got, `<w:pStyle w:val="Reporttext"/>`) || !strings.Contains(got, `<w:rStyle w:val="Alert"/>`) {
 		t.Error(got)
 	}
 	styles, err := again.Styles()
 	if err != nil || len(styles) != 3 {
-		t.Errorf("estilos = %v (%v)", styles, err)
+		t.Errorf("styles = %v (%v)", styles, err)
 	}
 }
 
@@ -57,7 +57,7 @@ func TestRedefiningAStyleKeepsItsID(t *testing.T) {
 
 func TestUnknownStyle(t *testing.T) {
 	doc, body := blank(t)
-	body.AddParagraph(lauda.ParagraphStyle{Style: "não existe"})
+	body.AddParagraph(lauda.ParagraphStyle{Style: "does not exist"})
 	if err := doc.Save(io.Discard); !errors.Is(err, lauda.ErrUnknownStyle) {
 		t.Errorf("Save = %v", err)
 	}
@@ -65,19 +65,19 @@ func TestUnknownStyle(t *testing.T) {
 
 func TestStylesPartIsCreatedWhenMissing(t *testing.T) {
 	doc := docxWith(t, `<w:p/>`, `<w:p/>`)
-	if err := doc.DefineStyle(lauda.NamedStyle{Name: "Meu"}); err != nil {
+	if err := doc.DefineStyle(lauda.NamedStyle{Name: "My"}); err != nil {
 		t.Fatal(err)
 	}
-	if styles, err := doc.Styles(); err != nil || len(styles) != 1 || styles[0].Name != "Meu" {
-		t.Errorf("estilos = %v (%v)", styles, err)
+	if styles, err := doc.Styles(); err != nil || len(styles) != 1 || styles[0].Name != "My" {
+		t.Errorf("styles = %v (%v)", styles, err)
 	}
 }
 
 func TestHeadingsCreateTheirStyleOnce(t *testing.T) {
 	doc, body := blank(t)
-	body.AddHeading(1, "Um")
-	body.AddHeading(1, "Dois")
-	body.AddHeading(2, "Três")
+	body.AddHeading(1, "One")
+	body.AddHeading(1, "Two")
+	body.AddHeading(2, "Three")
 	again := saved(t, doc)
 	xml := part(t, again, "word/styles.xml")
 	if strings.Count(xml, `w:val="heading 1"`) != 1 || !strings.Contains(xml, `<w:outlineLvl w:val="1"/>`) {
@@ -120,7 +120,7 @@ func TestListsCountOnTheirOwn(t *testing.T) {
 		`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="2"/></w:numPr>`,
 	} {
 		if !strings.Contains(got, want) {
-			t.Errorf("falta %s", want)
+			t.Errorf("missing %s", want)
 		}
 	}
 }
