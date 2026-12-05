@@ -301,6 +301,7 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 			document.InsertAfterAny(props, next, paragraphOrder[:slices.Index(paragraphOrder, name)])
 		case name == "spacing" || name == "ind":
 			// Only what was asked: the rest of the element stays.
+			old.OnePrefix(old, strings.TrimSuffix(p.prefix, ":"))
 			for _, a := range next.Attrs() {
 				for _, other := range overrides[a.Name.Local] {
 					old.RemoveAttr(p.prefix + other)

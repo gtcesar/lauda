@@ -239,6 +239,25 @@ func (d *Document) styleSets(id string) (map[string]bool, error) {
 	return names, nil
 }
 
+// Copy removes the references to notes and comments, which exist once, and the
+// bookmarks, and gives the drawings numbers of their own.
+func (in inliner) Copy(part string, nodes []*xmltree.Node) error {
+	var references []*xmltree.Node
+	for _, root := range nodes {
+		root.Walk(func(node *xmltree.Node) bool {
+			switch word(node) {
+			case "commentRangeStart", "commentRangeEnd", "commentReference", "footnoteReference", "endnoteReference":
+				references = append(references, node)
+			}
+			return true
+		})
+	}
+	for _, node := range references {
+		removeReference(node)
+	}
+	return repeater{in.doc}.Renew(part, nodes)
+}
+
 // Discard removes the notes and comments written for content that is not used.
 func (in inliner) Discard(_ string, draft *xmltree.Node) error {
 	in.doc.bookmarks = nil // read again, without the ones just dropped

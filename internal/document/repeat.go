@@ -97,6 +97,9 @@ type Repeater interface {
 	// Discard drops what was written elsewhere for content that is given up,
 	// such as a comment. It is called while the content is still in the tree.
 	Discard(part string, node *xmltree.Node) error
+	// Separate is called, after repeating, where content was copied or removed:
+	// at is an XML comment standing there.
+	Separate(part string, at *xmltree.Node) error
 	// Tidy repairs what holds a place where content was removed.
 	Tidy(part string, parent *xmltree.Node) error
 }
@@ -219,6 +222,7 @@ func (b *Base) repeat(format Repeater, places []place, times int, fill func(int,
 	}
 
 	var scopes []*Scope
+	var starts []*xmltree.Node // a comment before the copies of each place
 	done := false
 	// A defer also runs if fill panics: the markers never stay in the tree.
 	defer func() {
@@ -235,10 +239,16 @@ func (b *Base) repeat(format Repeater, places []place, times int, fill func(int,
 			scope.end.Remove()
 			scope.closed = true
 		}
+		for _, start := range starts {
+			start.Remove()
+		}
 	}()
 
 	for _, p := range places {
 		b.Changed(p.part)
+		start := xmltree.NewComment("lauda:copies")
+		p.first().InsertBefore(start)
+		starts = append(starts, start)
 		for i := range times {
 			scope := &Scope{Part: p.part, begin: xmltree.NewComment("lauda:copy"), end: xmltree.NewComment("lauda:end")}
 			p.first().InsertBefore(scope.begin)
@@ -282,6 +292,16 @@ func (b *Base) repeat(format Repeater, places []place, times int, fill func(int,
 		}
 		if !p.duplicate {
 			count++
+		}
+	}
+	for i, p := range places {
+		if err := format.Separate(p.part, starts[i]); err != nil {
+			return count, err
+		}
+	}
+	for _, scope := range scopes {
+		if err := format.Separate(scope.Part, scope.end); err != nil {
+			return count, err
 		}
 	}
 	return count, nil

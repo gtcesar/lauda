@@ -28,6 +28,50 @@ type Inliner interface {
 	// Discard drops what was kept elsewhere for a draft that is not used. It
 	// is called while the draft is still in the tree.
 	Discard(part string, draft *xmltree.Node) error
+	// Copy fits content built once to be written a second time, for older
+	// programs: what must exist only once leaves it.
+	Copy(part string, nodes []*xmltree.Node) error
+}
+
+// Twins tells, for each paragraph that is content repeated for older programs,
+// which earlier one it repeats; -1 for the others. The two are in the same
+// place of the two versions.
+func (b *Base) Twins(paragraphs []*xmltree.Node) []int {
+	within := func(node, of *xmltree.Node) bool {
+		for ; node != nil; node = node.Parent() {
+			if node == of {
+				return true
+			}
+		}
+		return false
+	}
+	twins := make([]int, len(paragraphs))
+	for i, paragraph := range paragraphs {
+		twins[i] = -1
+		older := paragraph
+		for older != nil && !(older.Kind() == xmltree.ElementKind && b.dialect.Duplicate(older)) {
+			older = older.Parent()
+		}
+		if older == nil || older.Parent() == nil {
+			continue
+		}
+		nth := 0
+		for _, other := range paragraphs[:i] {
+			if within(other, older) {
+				nth++
+			}
+		}
+		for j, other := range paragraphs[:i] {
+			if within(other, older.Parent()) && !within(other, older) {
+				if nth == 0 {
+					twins[i] = j
+					break
+				}
+				nth--
+			}
+		}
+	}
+	return twins
 }
 
 // inlinePlace is one mark to replace.
@@ -77,13 +121,28 @@ func (b *Base) SetInline(format Inliner, scope *Scope, name string, build func(l
 		}
 	}()
 
+	paragraphs := make([]*xmltree.Node, len(places))
+	for i, p := range places {
+		paragraphs[i] = p.paragraph
+	}
+	twins := b.Twins(paragraphs)
+
 	// In reading order, so that build can count the places.
-	for _, p := range places {
+	for i, p := range places {
 		draft, err := format.Draft(p.part, p.start)
 		if err != nil {
 			return 0, err
 		}
 		drafts = append(drafts, draft)
+		if j := twins[i]; j >= 0 {
+			for _, child := range drafts[j].Node.Children() {
+				draft.Node.Append(child.Clone())
+			}
+			if err := format.Copy(p.part, draft.Node.Children()); err != nil {
+				return 0, err
+			}
+			continue
+		}
 		if build != nil {
 			build(draft.Paragraph)
 		}

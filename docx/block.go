@@ -4,6 +4,7 @@ package docx
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -43,19 +44,47 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 		if mark.Node.Parent() == nil {
 			return 0, fmt.Errorf("%w: paragraph outside a document", lauda.ErrWrongFormat)
 		}
-		if what := holds(mark.Node); what != "" {
+		what := holds(mark.Node)
+		if what == "" && bookmarked(mark.Node) {
+			what = "a bookmark"
+		}
+		if what != "" {
 			return 0, fmt.Errorf("%w: a paragraph to be replaced also holds %s", lauda.ErrUnsupported, what)
 		}
 	}
+	paragraphs := make([]*xmltree.Node, len(marks))
+	for i, mark := range marks {
+		paragraphs[i] = mark.Node
+	}
+	twins := d.core.Twins(paragraphs)
+	built := make([][]*xmltree.Node, len(marks))
 	count := 0
-	for _, mark := range marks {
+	for i, mark := range marks {
 		b, _, err := d.builder(mark.Part)
 		if err != nil {
 			return count, err
 		}
 		parent := mark.Node.Parent()
 		keepPageBreak(b, mark.Node)
-		build(&container{builder: b, parent: parent, before: mark.Node, place: true})
+		if j := twins[i]; j >= 0 {
+			var copies []*xmltree.Node
+			for _, node := range built[j] {
+				copied := node.Clone()
+				mark.Node.InsertBefore(copied)
+				copies = append(copies, copied)
+			}
+			if err := (inliner{d}).Copy(mark.Part, copies); err != nil {
+				return count, err
+			}
+		} else {
+			before := parent.Children()
+			build(&container{builder: b, parent: parent, before: mark.Node, place: true})
+			for _, node := range parent.Children() {
+				if !slices.Contains(before, node) {
+					built[i] = append(built[i], node)
+				}
+			}
+		}
 		removeMark(b, parent, mark.Node)
 		d.core.Changed(mark.Part)
 		if !mark.Duplicate {

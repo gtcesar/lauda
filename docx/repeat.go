@@ -291,6 +291,38 @@ func (r repeater) RemoveMarker(part string, paragraph *xmltree.Node) error {
 	return nil
 }
 
+// Separate puts a paragraph between two tables that came to touch: they would
+// be read as one.
+func (r repeater) Separate(part string, at *xmltree.Node) error {
+	parent := at.Parent()
+	if parent == nil {
+		return nil
+	}
+	siblings := parent.Children()
+	place := slices.Index(siblings, at)
+	// table reports whether the first block found going one way is a table.
+	table := func(step int) bool {
+		for i := place + step; i >= 0 && i < len(siblings); i += step {
+			switch name := word(siblings[i]); {
+			case siblings[i].Kind() != xmltree.ElementKind:
+			case name == "bookmarkStart" || name == "bookmarkEnd" || name == "proofErr":
+			default:
+				return name == "tbl"
+			}
+		}
+		return false
+	}
+	if !table(-1) || !table(1) {
+		return nil
+	}
+	b, _, err := r.doc.builder(part)
+	if err != nil {
+		return err
+	}
+	at.InsertBefore(b.el("p"))
+	return nil
+}
+
 // Tidy removes a table left without rows, and gives a cell, header or text box
 // the paragraph it must end with.
 func (r repeater) Tidy(part string, parent *xmltree.Node) error {

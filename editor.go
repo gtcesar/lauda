@@ -9,8 +9,9 @@ type Editor interface {
 	// Body is the main content. New blocks go at its end.
 	Body() (Container, error)
 	// SetBlock replaces each paragraph whose whole text is ${name} with what
-	// build adds. A paragraph that also holds a picture, a note, a comment or
-	// another thing that would be lost gives ErrUnsupported, and nothing changes.
+	// build adds. A paragraph that also holds a picture, a note, a comment, a
+	// bookmark or another thing that would be lost gives ErrUnsupported, and
+	// nothing changes.
 	SetBlock(name string, build func(Container)) (int, error)
 	// SetInline replaces every mark ${name} with what build adds to the line,
 	// keeping the text around it. What is added starts with the formatting of the

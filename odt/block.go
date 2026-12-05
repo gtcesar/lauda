@@ -58,7 +58,11 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 		if parent.Is("text:list-item") {
 			return 0, fmt.Errorf("%w: block inside a list item", lauda.ErrUnsupported)
 		}
-		if what := holds(mark.Node); what != "" {
+		what := holds(mark.Node)
+		if what == "" && bookmarked(mark.Node) {
+			what = "a bookmark"
+		}
+		if what != "" {
 			return 0, fmt.Errorf("%w: a paragraph to be replaced also holds %s", lauda.ErrUnsupported, what)
 		}
 	}

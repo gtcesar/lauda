@@ -47,6 +47,9 @@ func (in inliner) Place(_ string, node *xmltree.Node, before, after string, cont
 	return nil
 }
 
+// Copy has nothing to do: no content of a .odt is written twice.
+func (inliner) Copy(string, []*xmltree.Node) error { return nil }
+
 // Discard has little to do: notes and comments are written in the text itself.
 func (in inliner) Discard(string, *xmltree.Node) error {
 	in.doc.bookmarks = nil // read again, without the ones just dropped

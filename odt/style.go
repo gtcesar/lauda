@@ -5,7 +5,6 @@ package odt
 
 import (
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode"
@@ -114,6 +113,32 @@ func encodeName(display string) string {
 	return name.String()
 }
 
+// automaticNames returns, in lower case, the names the styles made by hand
+// formatting take in a family. A named style cannot have one of them.
+func (d *Document) automaticNames(family string) (map[string]bool, error) {
+	names := map[string]bool{}
+	for _, part := range []string{contentName, stylesName} {
+		if !d.core.Package.Has(part) {
+			continue
+		}
+		tree, err := d.core.Tree(part)
+		if err != nil {
+			return nil, err
+		}
+		automatic := childElement(tree.Root(), "office:automatic-styles")
+		if automatic == nil {
+			continue
+		}
+		for _, node := range automatic.Children() {
+			if of, _ := node.Attr("style:family"); node.Is("style:style") && of == family {
+				name, _ := node.Attr("style:name")
+				names[strings.ToLower(name)] = true
+			}
+		}
+	}
+	return names, nil
+}
+
 // DefineStyle stores a style in the document. A style of the same name and kind
 // is replaced and keeps its identifier.
 func (d *Document) DefineStyle(style lauda.NamedStyle) error {
@@ -147,8 +172,18 @@ func (d *Document) DefineStyle(style lauda.NamedStyle) error {
 	} else {
 		id = encodeName(style.Name)
 		base := id
-		for n := 2; slices.ContainsFunc(list, func(s styleEntry) bool { return strings.EqualFold(s.ID, id) }); n++ {
+		taken, err := d.automaticNames(family)
+		if err != nil {
+			return err
+		}
+		for _, s := range list {
+			taken[strings.ToLower(s.ID)] = true
+		}
+		for n := 2; taken[strings.ToLower(id)]; n++ {
 			id = base + strconv.Itoa(n)
+		}
+		if d.names != nil {
+			d.names[id] = true // so that no style made by hand takes it
 		}
 	}
 	node := b.el("style:style", "style:name", id, "style:family", family)

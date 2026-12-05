@@ -426,6 +426,17 @@ func (c *container) add(block *xmltree.Node) {
 		c.doc.core.Removed(c.placeholder) // writing to it now is an error
 	}
 	c.placeholder = nil
+	// A comment holds only paragraphs and lists.
+	if inComment(c.parent) {
+		switch {
+		case block.Is("text:h"):
+			block.RemoveAttr("text:outline-level")
+			block.Rename("text:p")
+		case !block.Is("text:p") && !block.Is("text:list"):
+			c.doc.core.Fail(fmt.Errorf("%w: only paragraphs and lists go in a comment", lauda.ErrUnsupported))
+			return
+		}
+	}
 	if c.anchor != nil {
 		c.insert(block)
 		return

@@ -187,20 +187,32 @@ func (b *builder) uncopiable(nodes []*xmltree.Node) string {
 	return found
 }
 
+// isBookmark reports an element that marks a place, not one that points to it.
+func isBookmark(node *xmltree.Node) bool {
+	kind := textName(node)
+	return strings.HasPrefix(kind, "bookmark") && kind != "bookmark-ref" ||
+		strings.HasPrefix(kind, "reference-mark") && kind != "reference-ref"
+}
+
+// bookmarked reports a bookmark, or half of one, inside the node.
+func bookmarked(root *xmltree.Node) bool {
+	found := false
+	root.Walk(func(node *xmltree.Node) bool {
+		found = found || isBookmark(node)
+		return !found
+	})
+	return found
+}
+
 func (repeater) CheckMarker(paragraph *xmltree.Node) error {
 	// A list item only holds paragraphs and lists.
 	if parent := paragraph.Parent(); parent != nil && parent.Is("text:list-item") {
 		return fmt.Errorf("%w: block mark inside a list item", lauda.ErrUnsupported)
 	}
 	what := holds(paragraph)
-	paragraph.Walk(func(node *xmltree.Node) bool {
-		kind := textName(node)
-		if what == "" && (strings.HasPrefix(kind, "bookmark") && kind != "bookmark-ref" ||
-			strings.HasPrefix(kind, "reference-mark") && kind != "reference-ref") {
-			what = "a bookmark"
-		}
-		return what == ""
-	})
+	if what == "" && bookmarked(paragraph) {
+		what = "a bookmark"
+	}
 	if what != "" {
 		return fmt.Errorf("%w: the paragraph of a block mark also holds %s", lauda.ErrUnsupported, what)
 	}
@@ -209,8 +221,9 @@ func (repeater) CheckMarker(paragraph *xmltree.Node) error {
 
 // Names that must be of one object only, and the prefix of the new ones.
 var named = map[string]struct{ attribute, prefix string }{
-	"table:table": {"table:name", "Table"},
-	"draw:frame":  {"draw:name", "Picture"},
+	"table:table":  {"table:name", "Table"},
+	"draw:frame":   {"draw:name", "Picture"},
+	"text:section": {"text:name", "Section"},
 }
 
 func (r repeater) Renew(_ string, nodes []*xmltree.Node) error {
@@ -225,8 +238,7 @@ func (r repeater) Renew(_ string, nodes []*xmltree.Node) error {
 				}
 			}
 			// A bookmark marks one place: the one of the first copy.
-			if kind := textName(node); strings.HasPrefix(kind, "bookmark") && kind != "bookmark-ref" ||
-				strings.HasPrefix(kind, "reference-mark") && kind != "reference-ref" {
+			if isBookmark(node) {
 				gone = append(gone, node)
 			}
 			return true
@@ -256,6 +268,9 @@ func (r repeater) RemoveMarker(part string, paragraph *xmltree.Node) error {
 
 // Discard has nothing to do: notes and comments are written in place.
 func (repeater) Discard(string, *xmltree.Node) error { return nil }
+
+// Separate has nothing to do: two tables that touch stay two.
+func (repeater) Separate(string, *xmltree.Node) error { return nil }
 
 // Tidy removes a table left without rows.
 func (repeater) Tidy(_ string, parent *xmltree.Node) error {

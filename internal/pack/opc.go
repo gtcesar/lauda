@@ -206,10 +206,20 @@ func (p *Package) AddDefaultType(extension, contentType string) error {
 	})
 }
 
-// AddOverride declares the type of one part by its name.
+// AddOverride declares the type of one part by its name, replacing what was
+// declared for it.
 func (p *Package) AddOverride(name, contentType string) error {
 	return p.edit(ContentTypesName, func(root *xmltree.Node) {
-		node := sibling(root, "Override")
+		var node *xmltree.Node
+		for _, declared := range children(root, "Override") {
+			if part, _ := declared.Attr("PartName"); strings.EqualFold(part, "/"+name) {
+				node = declared
+				break
+			}
+		}
+		if node == nil {
+			node = sibling(root, "Override")
+		}
 		node.SetAttr("PartName", "/"+name)
 		node.SetAttr("ContentType", contentType)
 	})

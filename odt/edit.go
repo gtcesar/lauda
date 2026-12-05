@@ -310,6 +310,16 @@ var headingAttributes = []string{
 	"outline-level", "restart-numbering", "start-value", "is-list-header",
 }
 
+// inComment reports a node that is, or is inside, a comment.
+func inComment(node *xmltree.Node) bool {
+	for ; node != nil; node = node.Parent() {
+		if officeElement(node) == "annotation" {
+			return true
+		}
+	}
+	return false
+}
+
 // SetStyle changes the formatting of the paragraph. See lauda.Paragraph.
 func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 	if err := p.attached(p.node, isParagraph); err != nil {
@@ -353,6 +363,7 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 			switch {
 			case child.Is("style:paragraph-properties"):
 				props = child.Clone()
+				props.OnePrefix(child, "fo", "style")
 			case child.Kind() == xmltree.ElementKind:
 				others = append(others, child.Clone())
 			}
@@ -388,7 +399,7 @@ func (p *paragraph) SetStyle(style lauda.ParagraphStyle) error {
 	if named != nil {
 		prefix := p.node.Name().Prefix + ":"
 		switch {
-		case named.level > 0:
+		case named.level > 0 && !inComment(p.node): // a comment has no headings
 			p.node.Rename(prefix + "h")
 			p.node.SetAttr(prefix+"outline-level", strconv.Itoa(named.level))
 		case textName(p.node) == "h":

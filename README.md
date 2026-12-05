@@ -101,7 +101,8 @@ func main() {
 
 - Marks that the editor split into pieces are still found.
 - `SetBlock` never throws content away: if the paragraph of the mark also holds a picture,
-  a note, a comment or a typed page break, it returns `ErrUnsupported` and changes nothing.
+  a note, a comment, a bookmark or a typed page break, it returns `ErrUnsupported` and
+  changes nothing.
   A "page break before" is kept.
 - Body, headers, footers, tables, text boxes, notes and comments are covered.
 - Values are escaped. A value that looks like a mark is not filled again in the same call;

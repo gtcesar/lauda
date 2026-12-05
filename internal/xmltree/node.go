@@ -134,6 +134,37 @@ func (n *Node) RemoveAttr(name string) {
 	}
 }
 
+// OnePrefix renames the attributes written with another prefix for the
+// namespace of one of these prefixes, so that setting or removing an attribute
+// by name reaches them. The addresses are those in scope at the node scope,
+// which is the node itself or the one it was cloned from.
+func (n *Node) OnePrefix(scope *Node, prefixes ...string) {
+	for _, prefix := range prefixes {
+		address := scope.bound(prefix)
+		if address == "" {
+			continue
+		}
+		for i, a := range n.attrs {
+			if other := a.Name.Prefix; other != "" && other != "xmlns" && other != prefix && scope.bound(other) == address {
+				n.touch()
+				n.attrs[i].Name.Prefix = prefix
+			}
+		}
+	}
+}
+
+// bound is the address a prefix stands for at the node.
+func (n *Node) bound(prefix string) string {
+	for node := n; node != nil; node = node.parent {
+		for _, a := range node.attrs {
+			if a.Name.Prefix == "xmlns" && a.Name.Local == prefix {
+				return a.Value
+			}
+		}
+	}
+	return ""
+}
+
 // Text returns the text of the node. For an element, it joins the text of all
 // descendants, in the order they appear.
 func (n *Node) Text() string {

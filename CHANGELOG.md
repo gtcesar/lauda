@@ -23,6 +23,20 @@
 - `RepeatBlock` no longer drops a bookmark that is in the paragraph of a block mark: it
   returns `ErrUnsupported`.
 - In `.docx`, `SetText` on an empty paragraph with a bookmark keeps its formatting.
+- `SetBlock` no longer drops a bookmark that is in the paragraph of the mark: it returns
+  `ErrUnsupported`.
+- `SetStyle` no longer writes an attribute twice when the document names the same namespace
+  with another prefix.
+- In `.odt`, a comment no longer gets headings or tables, which made the file invalid: a
+  heading style stays on an ordinary paragraph and a table makes `Save` fail.
+- In `.docx`, `RepeatBlock` no longer leaves two tables touching, which other programs read
+  as one.
+- In `.docx`, `SetInline` and `SetBlock` call `build` once for a text box written twice, for
+  newer and older programs. Until now two comments were made, and a bookmark made `Save` fail.
+- In `.odt`, repeated sections get names of their own.
+- In `.odt`, a style defined with the name of one made for hand formatting no longer takes
+  its look.
+- A part is no longer declared twice in `[Content_Types].xml`.
 
 ## 0.20.0 — 2026-12-05
 
