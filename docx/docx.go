@@ -1,0 +1,114 @@
+// Package docx opens and saves Word documents (.docx).
+package docx
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/pack"
+)
+
+// Document is an open .docx. The embedded Base provides Format, Parts, Part,
+// Save and SaveFile.
+type Document struct {
+	document.Base
+	mainPart string
+}
+
+// This line makes the compiler check that Document satisfies lauda.Document.
+var _ lauda.Document = (*Document)(nil)
+
+// Relationship is a link from a part to another part or to an external address.
+type Relationship = pack.Relationship
+
+// The relationship that points to the main document, in the transitional and
+// in the strict variants of the standard.
+var officeDocumentTypes = map[string]bool{
+	"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument": true,
+	"http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument":             true,
+}
+
+// Content types of a text document or template, with or without macros.
+var mainContentTypes = map[string]bool{
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml": true,
+	"application/vnd.openxmlformats-officedocument.wordprocessingml.template.main+xml": true,
+	"application/vnd.ms-word.document.macroEnabled.main+xml":                           true,
+	"application/vnd.ms-word.template.macroEnabledTemplate.main+xml":                   true,
+}
+
+// Open reads a .docx from a path.
+func Open(path string, options ...lauda.Option) (*Document, error) {
+	config := lauda.NewConfig(options...)
+	data, err := document.ReadFile(path, config)
+	if err != nil {
+		return nil, err
+	}
+	return open(data, config)
+}
+
+// OpenReader reads a .docx from any random access source.
+func OpenReader(r io.ReaderAt, size int64, options ...lauda.Option) (*Document, error) {
+	config := lauda.NewConfig(options...)
+	data, err := document.ReadAt(r, size, config)
+	if err != nil {
+		return nil, err
+	}
+	return open(data, config)
+}
+
+// OpenBytes reads a .docx already in memory.
+func OpenBytes(data []byte, options ...lauda.Option) (*Document, error) {
+	return open(data, lauda.NewConfig(options...))
+}
+
+// open finds the main part the way the standard says: through the package
+// relationships, never by assuming it is word/document.xml.
+func open(data []byte, config lauda.Config) (*Document, error) {
+	base, err := document.New(data, lauda.DOCX, config)
+	if err != nil {
+		return nil, err
+	}
+	if !base.Package.Has(pack.ContentTypesName) {
+		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, pack.ContentTypesName)
+	}
+	rels, err := base.Package.Relationships("")
+	if err != nil {
+		return nil, err
+	}
+	var mainPart string
+	for _, r := range rels {
+		if officeDocumentTypes[r.Type] {
+			mainPart = pack.ResolveTarget("", r)
+			break
+		}
+	}
+	if mainPart == "" || !base.Package.Has(mainPart) {
+		return nil, fmt.Errorf("%w: no main document", lauda.ErrWrongFormat)
+	}
+	// A spreadsheet or a presentation has the same layout; the type tells them apart.
+	contentType, err := base.Package.ContentType(mainPart)
+	if err != nil {
+		return nil, err
+	}
+	if !mainContentTypes[strings.TrimSpace(contentType)] {
+		return nil, fmt.Errorf("%w: main document of type %q", lauda.ErrWrongFormat, contentType)
+	}
+	return &Document{Base: base, mainPart: mainPart}, nil
+}
+
+// MainPart is the name of the part holding the body of the document.
+func (d *Document) MainPart() string { return d.mainPart }
+
+// ContentType returns the declared type of a part.
+func (d *Document) ContentType(part string) (string, error) {
+	return d.Package.ContentType(part)
+}
+
+// Relationships lists the links of a part. An empty name gives the links of
+// the package itself.
+func (d *Document) Relationships(part string) ([]Relationship, error) {
+	return d.Package.Relationships(part)
+}

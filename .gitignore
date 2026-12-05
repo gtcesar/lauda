@@ -1,0 +1,11 @@
+# Only the library goes to the repository: local notes and study material stay out.
+/*.md
+!/README.md
+!/CHANGELOG.md
+/_estudo/
+/exemplos/
+
+# Example outputs
+/examples/output*
+
+.DS_Store

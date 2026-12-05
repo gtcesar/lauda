@@ -1,0 +1,104 @@
+// Package odt opens and saves OpenDocument text files (.odt).
+package odt
+
+import (
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/pack"
+)
+
+// Document is an open .odt. The embedded Base provides Format, Parts, Part,
+// Save and SaveFile.
+type Document struct {
+	document.Base
+	mediaType string
+}
+
+// This line makes the compiler check that Document satisfies lauda.Document.
+var _ lauda.Document = (*Document)(nil)
+
+// ManifestEntry is one line of the manifest of the package.
+type ManifestEntry = pack.ManifestEntry
+
+const (
+	textType     = "application/vnd.oasis.opendocument.text"
+	templateType = "application/vnd.oasis.opendocument.text-template"
+	contentPart  = "content.xml"
+)
+
+// Open reads an .odt from a path.
+func Open(path string, options ...lauda.Option) (*Document, error) {
+	config := lauda.NewConfig(options...)
+	data, err := document.ReadFile(path, config)
+	if err != nil {
+		return nil, err
+	}
+	return open(data, config)
+}
+
+// OpenReader reads an .odt from any random access source.
+func OpenReader(r io.ReaderAt, size int64, options ...lauda.Option) (*Document, error) {
+	config := lauda.NewConfig(options...)
+	data, err := document.ReadAt(r, size, config)
+	if err != nil {
+		return nil, err
+	}
+	return open(data, config)
+}
+
+// OpenBytes reads an .odt already in memory.
+func OpenBytes(data []byte, options ...lauda.Option) (*Document, error) {
+	return open(data, lauda.NewConfig(options...))
+}
+
+func open(data []byte, config lauda.Config) (*Document, error) {
+	base, err := document.New(data, lauda.ODT, config)
+	if err != nil {
+		return nil, err
+	}
+	// The manifest is mandatory; the "mimetype" file is only recommended.
+	if !base.Package.Has(pack.ManifestName) {
+		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, pack.ManifestName)
+	}
+	entries, err := base.Package.Manifest()
+	if err != nil {
+		return nil, err
+	}
+
+	var mediaType string
+	for _, e := range entries {
+		if e.Encrypted {
+			return nil, lauda.ErrEncrypted
+		}
+		// The entry "/" stands for the document as a whole.
+		if e.Path == "/" {
+			mediaType = e.MediaType
+		}
+	}
+	if base.Package.Has("mimetype") {
+		raw, err := base.Package.Read("mimetype")
+		if err != nil {
+			return nil, err
+		}
+		mediaType = strings.TrimSpace(string(raw))
+	}
+	if mediaType != textType && mediaType != templateType {
+		return nil, fmt.Errorf("%w: type %q", lauda.ErrWrongFormat, mediaType)
+	}
+	if !base.Package.Has(contentPart) {
+		return nil, fmt.Errorf("%w: missing %s", lauda.ErrWrongFormat, contentPart)
+	}
+	return &Document{Base: base, mediaType: mediaType}, nil
+}
+
+// MediaType is the declared type of the document (text or template).
+func (d *Document) MediaType() string { return d.mediaType }
+
+// Manifest lists the files declared by the package.
+func (d *Document) Manifest() ([]ManifestEntry, error) {
+	return d.Package.Manifest()
+}
