@@ -3,7 +3,8 @@
 // of its format, lauda/docx or lauda/odt.
 //
 // Documents can be opened, saved without losing content, read as text and
-// filled from template marks written as ${name}.
+// filled from template marks written as ${name}. In .docx, paragraphs, tables
+// and images can also be created.
 package lauda
 
 import (

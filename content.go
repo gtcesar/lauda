@@ -1,8 +1,8 @@
 package lauda
 
 // This file is the contract for creating content. It is the same idea in every
-// format: a Container receives paragraphs and tables, whether it is the body of
-// the document or a table cell.
+// format: a Container receives paragraphs, images and tables, whether it is the
+// body of the document or a table cell.
 
 import (
 	"errors"
@@ -13,7 +13,10 @@ import (
 // that is not RRGGBB.
 var ErrInvalidStyle = errors.New("lauda: invalid style")
 
-// Length is a measure. Build it with Cm, Mm, Inch or Pt and the library
+// ErrInvalidImage: the data is not a PNG, JPEG or GIF image.
+var ErrInvalidImage = errors.New("lauda: invalid image or unsupported format")
+
+// Length is a measure. Build it with Cm, Mm, Inch, Pt or Px and the library
 // converts it to whatever unit the format asks for.
 type Length int64
 
@@ -22,6 +25,7 @@ const (
 	emuPerInch = 914_400
 	emuPerCm   = 360_000
 	emuPerPt   = 12_700
+	emuPerPx   = 9_525 // a screen pixel, 1/96 of an inch
 	emuPerTwip = 635
 )
 
@@ -29,6 +33,7 @@ func Cm(v float64) Length   { return Length(math.Round(v * emuPerCm)) }
 func Mm(v float64) Length   { return Cm(v / 10) }
 func Inch(v float64) Length { return Length(math.Round(v * emuPerInch)) }
 func Pt(v float64) Length   { return Length(math.Round(v * emuPerPt)) }
+func Px(v float64) Length   { return Length(math.Round(v * emuPerPx)) }
 
 // Twips is the unit of page and table sizes in .docx (1/1440 of an inch).
 func (l Length) Twips() int { return int(math.Round(float64(l) / emuPerTwip)) }
@@ -100,6 +105,18 @@ type CellStyle struct {
 	Background string // RRGGBB
 }
 
+// ImageStyle sets the size of an image.
+//
+// With no size the image keeps its pixel size at 96 dpi, reduced if it is wider
+// than the text of the page. With only Width or only Height, the other follows
+// the proportion. With both, the image is fitted inside that box without being
+// distorted, unless Stretch is set.
+type ImageStyle struct {
+	Width   Length
+	Height  Length
+	Stretch bool // use exactly Width and Height, even if it distorts
+}
+
 // Container is anything that holds blocks: the body or a table cell. Each
 // method takes the style as an optional last argument.
 type Container interface {
@@ -107,6 +124,8 @@ type Container interface {
 	AddParagraph(style ...ParagraphStyle) Paragraph
 	// AddText appends a paragraph with one run of text.
 	AddText(text string, style ...TextStyle) Paragraph
+	// AddImage appends a paragraph with a PNG, JPEG or GIF image.
+	AddImage(data []byte, style ...ImageStyle) Paragraph
 	// AddTable appends a table.
 	AddTable(style ...TableStyle) Table
 }
@@ -115,6 +134,8 @@ type Container interface {
 type Paragraph interface {
 	// AddText appends a run. It returns the paragraph, so calls can be chained.
 	AddText(text string, style ...TextStyle) Paragraph
+	// AddImage appends an image in the line, like a large character.
+	AddImage(data []byte, style ...ImageStyle) Paragraph
 }
 
 // Table is built row by row.

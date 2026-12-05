@@ -1,9 +1,13 @@
-// Builds a .docx from scratch with formatted text and tables.
+// Builds a .docx from scratch with formatted text, tables and images.
 //
 // Usage: go run ./examples/report examples/output-report.docx
 package main
 
 import (
+	"bytes"
+	"image"
+	"image/color"
+	"image/png"
 	"log"
 	"os"
 
@@ -68,7 +72,57 @@ func main() {
 		log.Fatal(err)
 	}
 
+	// A gallery: a table without borders, one picture per cell. The pictures
+	// are drawn here so the example needs no files.
+	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12), SpaceAfter: lauda.Pt(6)}).AddText("Registro fotográfico:", bold)
+	gallery := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Align: lauda.AlignCenter}).AddRow()
+	for _, c := range []color.RGBA{{R: 21, G: 101, B: 192, A: 255}, {R: 46, G: 125, B: 50, A: 255}, {R: 198, G: 40, B: 40, A: 255}} {
+		gallery.AddCell(lauda.Cm(17.0/3)).
+			AddParagraph(lauda.ParagraphStyle{Align: lauda.AlignCenter}).
+			AddImage(photo(c), lauda.ImageStyle{Width: lauda.Cm(5)})
+	}
+
+	// A mark in the middle of a sentence becomes an image; the text stays.
+	body.AddParagraph(lauda.ParagraphStyle{SpaceBefore: lauda.Pt(12)}).AddText("Código de conferência: ${codigo}")
+	if _, err := doc.SetImage("codigo", checkerboard(), lauda.ImageStyle{Width: lauda.Px(60)}); err != nil {
+		log.Fatal(err)
+	}
+
 	if err := doc.SaveFile(os.Args[1]); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// photo stands in for a picture taken during the inspection.
+func photo(c color.RGBA) []byte {
+	return draw(400, 300, func(x, y int) color.Color {
+		if (x-200)*(x-200)+(y-150)*(y-150) < 90*90 {
+			return color.White
+		}
+		return c
+	})
+}
+
+// checkerboard looks like a small code printed on the report.
+func checkerboard() []byte {
+	return draw(80, 80, func(x, y int) color.Color {
+		if i, j := x/10, y/10; (i*7+j*13+i*j*5)%7 < 3 {
+			return color.Black
+		}
+		return color.White
+	})
+}
+
+func draw(width, height int, at func(x, y int) color.Color) []byte {
+	img := image.NewRGBA(image.Rect(0, 0, width, height))
+	for x := range width {
+		for y := range height {
+			img.Set(x, y, at(x, y))
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		log.Fatal(err)
+	}
+	return b.Bytes()
 }

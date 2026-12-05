@@ -1,0 +1,219 @@
+package docx
+
+// Images. In Word a picture needs three things: the file in word/media, its
+// type declared in [Content_Types].xml, and a relationship from the part that
+// shows it. The text then holds a drawing pointing to that relationship.
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"path"
+	"strconv"
+	"strings"
+
+	"github.com/gtcesar/lauda"
+	"github.com/gtcesar/lauda/internal/document"
+	"github.com/gtcesar/lauda/internal/xmltree"
+)
+
+const imageRelationship = relationships + "/image"
+
+// defaultTextWidth is used when the document does not say the size of its page.
+const defaultTextWidth = 16 * 360_000 // 16 cm
+
+// SetImage replaces every mark ${name} with the image, keeping the text around
+// it, and returns how many marks were replaced. It works in the body, headers,
+// footers and notes. The data may be PNG, JPEG or GIF.
+func (d *Document) SetImage(name string, data []byte, style ...lauda.ImageStyle) (int, error) {
+	picture, size, err := d.picture(data, first(style))
+	if err != nil {
+		return 0, err
+	}
+	// Fail before touching anything if content cannot be created here.
+	if _, _, err := d.builder(d.mainPart); err != nil {
+		return 0, err
+	}
+	return d.ReplaceMarks(name, func(part string, node *xmltree.Node, offset int) error {
+		b, _, err := d.builder(part)
+		if err != nil {
+			return err
+		}
+		drawing, err := b.drawing(picture, size)
+		if err != nil {
+			return err
+		}
+		// A run accepts text, drawing, text: the formatting is kept for both.
+		t := node.Parent()
+		before, after := node.Text()[:offset], node.Text()[offset:]
+		dialect{d}.Write(node, before)
+		t.InsertAfter(drawing)
+		if after != "" {
+			next, content := b.el("t"), xmltree.NewText("")
+			next.Append(content)
+			drawing.InsertAfter(next)
+			dialect{d}.Write(content, after)
+		}
+		return nil
+	})
+}
+
+// extent is the size of a drawing on the page.
+type extent struct{ width, height lauda.Length }
+
+func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Picture, extent, error) {
+	picture, err := document.ReadPicture(data)
+	if err != nil {
+		return picture, extent{}, err
+	}
+	width, height, err := picture.Size(style, d.textWidth())
+	return picture, extent{width, height}, err
+}
+
+// textWidth is the page width without the side margins, from the last section.
+func (d *Document) textWidth() lauda.Length {
+	tree, err := d.Tree(d.mainPart)
+	if err != nil {
+		return defaultTextWidth
+	}
+	body := childNamed(tree.Root(), "body")
+	if body == nil {
+		return defaultTextWidth
+	}
+	section := childNamed(body, "sectPr")
+	if section == nil {
+		return defaultTextWidth
+	}
+	value := func(element, attribute string) int {
+		if node := childNamed(section, element); node != nil {
+			for _, a := range node.Attrs() {
+				if a.Name.Local == attribute {
+					n, _ := strconv.Atoi(a.Value)
+					return n
+				}
+			}
+		}
+		return 0
+	}
+	twips := value("pgSz", "w") - value("pgMar", "left") - value("pgMar", "right")
+	if twips <= 0 {
+		return defaultTextWidth
+	}
+	return lauda.Inch(float64(twips) / 1440)
+}
+
+// store puts the image in the package, once, and links the part to it.
+func (d *Document) store(source string, picture document.Picture) (id, name string, err error) {
+	sum := sha256.Sum256(picture.Data)
+	name = d.media[sum]
+	if name == "" {
+		used := map[string]bool{}
+		for _, existing := range d.Package.Names() {
+			used[strings.ToLower(existing)] = true
+		}
+		folder := path.Join(path.Dir(d.mainPart), "media")
+		for n := 1; name == "" || used[strings.ToLower(name)]; n++ {
+			name = fmt.Sprintf("%s/image%d.%s", folder, n, picture.Extension)
+		}
+		if err := d.Package.Set(name, picture.Data); err != nil {
+			return "", "", err
+		}
+		if err := d.Package.AddDefaultType(picture.Extension, picture.ContentType); err != nil {
+			return "", "", err
+		}
+		if d.media == nil {
+			d.media = map[[32]byte]string{}
+		}
+		d.media[sum] = name
+	}
+	// Targets are relative to the folder of the part, or absolute with "/".
+	target := "/" + name
+	if relative, ok := strings.CutPrefix(name, path.Dir(source)+"/"); ok {
+		target = relative
+	}
+	id, err = d.Package.AddRelationship(source, imageRelationship, target)
+	return id, name, err
+}
+
+// nextDrawingID returns a number no drawing of the document uses.
+func (d *Document) nextDrawingID() (int, error) {
+	if d.drawingID == 0 {
+		stories, err := dialect{d}.Stories()
+		if err != nil {
+			return 0, err
+		}
+		for _, name := range stories {
+			tree, err := d.Tree(name)
+			if err != nil {
+				return 0, err
+			}
+			tree.Root().Walk(func(node *xmltree.Node) bool {
+				if node.Name().Local == "docPr" {
+					value, _ := node.Attr("id")
+					if id, err := strconv.Atoi(value); err == nil {
+						d.drawingID = max(d.drawingID, id)
+					}
+				}
+				return true
+			})
+		}
+	}
+	d.drawingID++
+	return d.drawingID, nil
+}
+
+// inline is a picture that sits in the line of text. The placeholders are, in
+// order: the w prefix, width, height, drawing id, file name and relationship.
+const inline = `<%[1]sdrawing>` +
+	`<wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0">` +
+	`<wp:extent cx="%[2]d" cy="%[3]d"/><wp:docPr id="%[4]d" name="Picture %[4]d"/>` +
+	`<a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">` +
+	`<a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+	`<pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture">` +
+	`<pic:nvPicPr><pic:cNvPr id="%[4]d" name="%[5]s"/><pic:cNvPicPr/></pic:nvPicPr>` +
+	`<pic:blipFill><a:blip xmlns:r="` + relationships + `" r:embed="%[6]s"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>` +
+	`<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="%[2]d" cy="%[3]d"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr>` +
+	`</pic:pic></a:graphicData></a:graphic></wp:inline></%[1]sdrawing>`
+
+// drawing stores the image and builds the w:drawing that shows it. Every value
+// placed in the template is a number or a name made by this package.
+func (b *builder) drawing(picture document.Picture, size extent) (*xmltree.Node, error) {
+	id, name, err := b.doc.store(b.part, picture)
+	if err != nil {
+		return nil, err
+	}
+	number, err := b.doc.nextDrawingID()
+	if err != nil {
+		return nil, err
+	}
+	tree, err := xmltree.Parse(fmt.Appendf(nil, inline,
+		b.prefix, size.width, size.height, number, path.Base(name), id))
+	if err != nil {
+		return nil, err
+	}
+	return tree.Root(), nil
+}
+
+// AddImage appends a paragraph with one image.
+func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
+	return c.AddParagraph().AddImage(data, style...)
+}
+
+// AddImage appends a run holding an image. Like the other builder methods, a
+// problem is reported when the document is saved.
+func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
+	picture, size, err := p.doc.picture(data, first(style))
+	if err != nil {
+		p.doc.Fail(err)
+		return p
+	}
+	drawing, err := p.drawing(picture, size)
+	if err != nil {
+		p.doc.Fail(err)
+		return p
+	}
+	run := p.el("r")
+	run.Append(drawing)
+	p.node.Append(run)
+	p.doc.Changed(p.part)
+	return p
+}

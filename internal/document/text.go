@@ -161,10 +161,7 @@ func (b *Base) SetValue(name, value string) (int, error) {
 func (b *Base) SetValues(values map[string]string) (int, error) {
 	byName := make(map[string]string, len(values))
 	for name, value := range values {
-		if inner, ok := strings.CutPrefix(name, "${"); ok {
-			name = strings.TrimSuffix(inner, "}")
-		}
-		byName[name] = value
+		byName[markName(name)] = value
 	}
 
 	stories, err := b.stories()
@@ -187,6 +184,71 @@ func (b *Base) SetValues(values map[string]string) (int, error) {
 	return total, nil
 }
 
+// markName accepts a name written with or without ${}.
+func markName(name string) string {
+	if inner, ok := strings.CutPrefix(name, "${"); ok {
+		return strings.TrimSuffix(inner, "}")
+	}
+	return name
+}
+
+// ReplaceMarks removes every ${name} and calls place with the text node and the
+// position where the mark was, so the format can put something other than text
+// there. It returns how many marks were replaced.
+func (b *Base) ReplaceMarks(name string, place func(part string, node *xmltree.Node, offset int) error) (int, error) {
+	name = markName(name)
+	stories, err := b.stories()
+	if err != nil {
+		return 0, err
+	}
+	total := 0
+	for _, s := range stories {
+		for _, p := range s.paragraphs {
+			// One mark at a time, reading the paragraph again, because place
+			// may change its structure.
+			for {
+				node, offset, found := b.cut(p.node, name)
+				if !found {
+					break
+				}
+				b.Changed(s.name)
+				if err := place(s.name, node, offset); err != nil {
+					return total, err
+				}
+				if !p.duplicate {
+					total++
+				}
+			}
+		}
+	}
+	return total, nil
+}
+
+// cut deletes the last ${name} of a paragraph and tells where it started.
+func (b *Base) cut(paragraph *xmltree.Node, name string) (node *xmltree.Node, offset int, found bool) {
+	pieces := b.dialect.Pieces(paragraph)
+	all := marks(pieces)
+	for _, m := range slices.Backward(all) {
+		if m.name != name {
+			continue
+		}
+		start := 0
+		for _, piece := range pieces {
+			end := start + len(piece.Text)
+			from, to := max(m.begin, start), min(m.end, end)
+			if from < to {
+				if node == nil {
+					node, offset = piece.Node, from-start
+				}
+				b.dialect.Write(piece.Node, piece.Text[:from-start]+piece.Text[to-start:])
+			}
+			start = end
+		}
+		return node, offset, true
+	}
+	return nil, 0, false
+}
+
 // Mark describes a paragraph whose whole text is one mark.
 type Mark struct {
 	Part      string
@@ -196,9 +258,7 @@ type Mark struct {
 
 // Alone finds the paragraphs that contain nothing but ${name}.
 func (b *Base) Alone(name string) ([]Mark, error) {
-	if inner, ok := strings.CutPrefix(name, "${"); ok {
-		name = strings.TrimSuffix(inner, "}")
-	}
+	name = markName(name)
 	stories, err := b.stories()
 	if err != nil {
 		return nil, err

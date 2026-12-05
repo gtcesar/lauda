@@ -16,6 +16,9 @@ import (
 type Document struct {
 	document.Base
 	mainPart string
+
+	media     map[[32]byte]string // images added so far, by their checksum
+	drawingID int                 // last id used by a drawing; 0 before looking
 }
 
 // This line makes the compiler check that Document satisfies lauda.Document.

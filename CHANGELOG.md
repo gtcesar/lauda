@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+- Images in `.docx`: `SetImage` replaces a mark, `AddImage` adds to a paragraph, cell or body.
+- PNG, JPEG and GIF; size by width, height or box, with the proportion kept.
+- `ImageStyle`, `Px` measure and `ErrInvalidImage`.
+
 ## 0.3.0 (unreleased)
 
 - Create paragraphs, formatted text and tables in `.docx`; `docx.New` for a blank document.

@@ -109,6 +109,29 @@ doc.SetBlock("items", func(c lauda.Container) {
 Cells can span columns and rows (`CellStyle{ColSpan: 2}`, `CellStyle{RowSpan: 3}`); the
 covered cells are filled in for you. Full example: `go run ./examples/report examples/output.docx`.
 
+## 🖼️ Images (`.docx`)
+
+PNG, JPEG and GIF, given as bytes, so they can come from disk, a database or a request.
+
+```go
+// Replace a mark with an image, keeping the text around it.
+doc.SetImage("signature", signature, lauda.ImageStyle{Width: lauda.Px(160), Height: lauda.Px(60)})
+
+// Add an image to the body, a cell or a paragraph.
+body.AddImage(photo, lauda.ImageStyle{Width: lauda.Cm(8)})
+```
+
+| Size given | Result |
+|---|---|
+| none | pixel size at 96 dpi, reduced to the page text width if wider |
+| `Width` or `Height` | the other side follows the proportion |
+| both | fitted inside that box, without distortion |
+| both and `Stretch` | exactly that size |
+
+A photo gallery is a table without borders built with `SetBlock`. Images are stored as
+given: the library does not resize pixels or apply the EXIF orientation of a camera, so
+prepare large photos first. An image repeated many times is stored only once.
+
 ## 📦 Packages
 
 | Package | What it does |
@@ -124,7 +147,7 @@ covered cells are filled in for you. Full example: `go run ./examples/report exa
 | 0.1 | open and save without changing content | ✅ |
 | 0.2 | read text, template marks and values | ✅ |
 | 0.3 | paragraphs, formatting and tables (`.docx`) | ✅ |
-| 0.4 | images | |
+| 0.4 | images (`.docx`) | ✅ |
 | 0.5 | pages, headers, footers, page numbers | |
 | 0.6 | named styles and lists | |
 | 0.7 | `.odt` parity for document creation | |

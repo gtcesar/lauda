@@ -3,6 +3,7 @@ package pack
 import (
 	"fmt"
 	"path"
+	"strconv"
 	"strings"
 
 	"github.com/gtcesar/lauda/internal/xmltree"
@@ -116,4 +117,82 @@ func ResolveTarget(source string, r Relationship) string {
 		return ""
 	}
 	return target
+}
+
+const relationshipsNamespace = "http://schemas.openxmlformats.org/package/2006/relationships"
+
+// edit parses a part, lets change modify the tree and writes it back.
+func (p *Package) edit(name string, change func(root *xmltree.Node)) error {
+	data, err := p.Read(name)
+	if err != nil {
+		return err
+	}
+	doc, err := xmltree.Parse(data)
+	if err != nil {
+		return fmt.Errorf("%s: %w", name, err)
+	}
+	change(doc.Root())
+	return p.Set(name, doc.Bytes())
+}
+
+// sibling creates a child element with the same prefix as its parent.
+func sibling(parent *xmltree.Node, local string) *xmltree.Node {
+	name := xmltree.Name{Prefix: parent.Name().Prefix, Local: local}
+	node := xmltree.NewElement(name.String())
+	parent.Append(node)
+	return node
+}
+
+// AddRelationship links source to a target inside the package and returns the
+// id of the link. A link that already exists is reused.
+func (p *Package) AddRelationship(source, kind, target string) (string, error) {
+	existing, err := p.Relationships(source)
+	if err != nil {
+		return "", err
+	}
+	used := map[string]bool{}
+	for _, r := range existing {
+		if r.Type == kind && r.Target == target && !r.External {
+			return r.ID, nil
+		}
+		used[r.ID] = true
+	}
+	number := 1
+	for used["rId"+strconv.Itoa(number)] {
+		number++
+	}
+	id := "rId" + strconv.Itoa(number)
+
+	name := relationshipsName(source)
+	if !p.Has(name) {
+		empty := `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` + "\n" +
+			`<Relationships xmlns="` + relationshipsNamespace + `"></Relationships>`
+		if err := p.Set(name, []byte(empty)); err != nil {
+			return "", err
+		}
+	}
+	return id, p.edit(name, func(root *xmltree.Node) {
+		node := sibling(root, "Relationship")
+		node.SetAttr("Id", id)
+		node.SetAttr("Type", kind)
+		node.SetAttr("Target", target)
+	})
+}
+
+// AddDefaultType declares the type of an extension, if it is not declared yet.
+func (p *Package) AddDefaultType(extension, contentType string) error {
+	root, err := p.parseXML(ContentTypesName)
+	if err != nil {
+		return err
+	}
+	for _, def := range children(root, "Default") {
+		if ext, _ := def.Attr("Extension"); strings.EqualFold(ext, extension) {
+			return nil
+		}
+	}
+	return p.edit(ContentTypesName, func(root *xmltree.Node) {
+		node := sibling(root, "Default")
+		node.SetAttr("Extension", extension)
+		node.SetAttr("ContentType", contentType)
+	})
 }
