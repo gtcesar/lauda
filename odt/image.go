@@ -19,7 +19,7 @@ func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Pictur
 	if err != nil {
 		return picture, extent{}, err
 	}
-	width, height, err := picture.Size(style, d.textWidth())
+	width, height, err := picture.Size(style, d.lastColumnWidth())
 	return picture, extent{width, height}, err
 }
 

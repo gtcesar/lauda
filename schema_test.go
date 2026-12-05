@@ -67,7 +67,10 @@ func everything(t *testing.T, doc lauda.Editor) {
 	body.AddText("${/block}")
 	body.AddText("${place}")
 	end := body.AddText("end")
-	section, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
+	section, err := doc.AddSection(lauda.PageStyle{
+		Orientation: lauda.Landscape, Columns: 2, NumberFormat: lauda.FormatUpperRoman, FirstNumber: 2,
+		Borders: lauda.AllBorders(lauda.Border{Color: "000000"}),
+	})
 	if err != nil {
 		t.Fatal(err)
 	}

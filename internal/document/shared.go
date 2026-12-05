@@ -56,8 +56,23 @@ func CheckPage(style lauda.PageStyle) error {
 	if (style.Size.Width == 0) != (style.Size.Height == 0) {
 		return fmt.Errorf("%w: paper needs width and height", lauda.ErrInvalidStyle)
 	}
-	return nil
+	if style.Columns < 0 || style.Columns > maxColumns || style.ColumnGap < 0 {
+		return fmt.Errorf("%w: %d columns, gap %d", lauda.ErrInvalidStyle, style.Columns, style.ColumnGap)
+	}
+	if style.NumberFormat < lauda.FormatDefault || style.NumberFormat > lauda.FormatUpperLetter {
+		return fmt.Errorf("%w: number format %d", lauda.ErrInvalidStyle, style.NumberFormat)
+	}
+	if style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom {
+		return fmt.Errorf("%w: vertical alignment %d", lauda.ErrInvalidStyle, style.VAlign)
+	}
+	return checkBorders(style.Borders)
 }
+
+// The limit of Word for the columns of a page.
+const maxColumns = 45
+
+// DefaultColumnGap is the space between columns when none is said.
+var DefaultColumnGap = lauda.Inch(0.5)
 
 // Largest font size accepted, in points: the limit of Word.
 const maxSize = 1638

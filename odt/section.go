@@ -5,6 +5,7 @@ package odt
 // begins at the paragraph or table whose style names a master page.
 
 import (
+	"cmp"
 	"fmt"
 	"github.com/gtcesar/lauda/internal/seal"
 	"slices"
@@ -352,6 +353,9 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 	if err := document.CheckPage(document.First(style)); err != nil {
 		return nil, err
 	}
+	if err := unsupported(document.First(style)); err != nil {
+		return nil, err
+	}
 	current, err := d.Section()
 	if err != nil {
 		return nil, err
@@ -486,7 +490,7 @@ func (b *builder) arrange(layout *xmltree.Node, side string, margin, distance la
 
 // SetPage changes the pages of the section. A problem is reported on Save.
 func (s *section) SetPage(style lauda.PageStyle) {
-	if err := document.CheckPage(style); err != nil {
+	if err := cmp.Or(document.CheckPage(style), unsupported(style)); err != nil {
 		s.doc.core.Fail(err)
 		return
 	}
@@ -561,6 +565,13 @@ func (s *section) SetPage(style lauda.PageStyle) {
 		}
 		b.arrange(layout, side.name, margin, distance)
 	}
+	if format, ok := pageNumberFormats[style.NumberFormat]; ok {
+		page.node.SetAttr("style:num-format", format)
+	}
+	if style.Columns > 0 || style.ColumnGap > 0 {
+		b.setColumns(page.node, style.Columns, style.ColumnGap)
+	}
+	b.setPageBorders(page.node, style.Borders)
 	s.doc.core.Changed(stylesName)
 
 	if style.FirstNumber > 0 {
@@ -699,7 +710,7 @@ func (d *Document) widthAround(node *xmltree.Node) lauda.Length {
 			break
 		}
 	}
-	return (&section{doc: d, master: master}).textWidth()
+	return (&section{doc: d, master: master}).columnWidth()
 }
 
 func (s *section) textWidth() lauda.Length {
@@ -717,4 +728,97 @@ func (s *section) textWidth() lauda.Length {
 		return width
 	}
 	return fallback
+}
+
+// lastColumnWidth is the width of one column of the last section, where new
+// content goes.
+func (d *Document) lastColumnWidth() lauda.Length {
+	current, err := d.Section()
+	if err != nil {
+		return d.textWidth()
+	}
+	return current.(*section).columnWidth()
+}
+
+// columnWidth is the width of one column of the section.
+func (s *section) columnWidth() lauda.Length {
+	width := s.textWidth()
+	_, _, layout, err := s.layout()
+	if err != nil {
+		return width
+	}
+	columns := childElement(childElement(layout, "style:page-layout-properties"), "style:columns")
+	if columns == nil {
+		return width
+	}
+	value, _ := columns.Attr("fo:column-count")
+	if count, _ := strconv.Atoi(value); count > 1 {
+		gap, _ := columns.Attr("fo:column-gap")
+		if narrow := (width - parseLength(gap)*lauda.Length(count-1)) / lauda.Length(count); narrow > 0 {
+			return narrow
+		}
+	}
+	return width
+}
+
+var pageNumberFormats = map[lauda.NumberFormat]string{
+	lauda.FormatDecimal: "1", lauda.FormatLowerRoman: "i", lauda.FormatUpperRoman: "I",
+	lauda.FormatLowerLetter: "a", lauda.FormatUpperLetter: "A",
+}
+
+// unsupported refuses what the pages of a .odt cannot do.
+func unsupported(style lauda.PageStyle) error {
+	switch {
+	case style.Continuous:
+		return fmt.Errorf("%w: a section of a .odt starts a new page", lauda.ErrUnsupported)
+	case style.VAlign > lauda.VAlignTop:
+		return fmt.Errorf("%w: vertical alignment of a page in a .odt", lauda.ErrUnsupported)
+	}
+	return nil
+}
+
+// setColumns changes the number of columns, the space between them, or both, in
+// the properties of a page layout.
+func (b *builder) setColumns(props *xmltree.Node, count int, gap lauda.Length) {
+	columns := childElement(props, "style:columns")
+	if columns != nil && gap == 0 {
+		if value, ok := columns.Attr("fo:column-gap"); ok {
+			gap = parseLength(value)
+		}
+	}
+	if count == 0 {
+		if columns != nil {
+			columns.SetAttr("fo:column-gap", centimetres(gap))
+		}
+		return
+	}
+	if columns != nil {
+		columns.Remove()
+	}
+	if count == 1 {
+		return
+	}
+	if gap == 0 {
+		gap = document.DefaultColumnGap
+	}
+	columns = b.el("style:columns", "fo:column-count", strconv.Itoa(count), "fo:column-gap", centimetres(gap))
+	document.InsertAfterAny(props, columns, []string{"background-image"})
+}
+
+// setPageBorders draws the sides that were asked, 4 points away from the text.
+func (b *builder) setPageBorders(props *xmltree.Node, borders lauda.Borders) {
+	changes := b.el("style:page-layout-properties")
+	for i, border := range []lauda.Border{borders.Top, borders.Left, borders.Bottom, borders.Right} {
+		value := borderValue(border)
+		if value == "" {
+			continue
+		}
+		changes.SetAttr("fo:border-"+sides[i], value)
+		if !border.None {
+			changes.SetAttr("fo:padding-"+sides[i], centimetres(lauda.Pt(4)))
+		}
+	}
+	if len(changes.Attrs()) > 0 {
+		mergeProperties(props, changes)
+	}
 }

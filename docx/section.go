@@ -123,8 +123,14 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 	next := last.Clone()
 	for _, child := range next.Children() {
 		switch child.Name().Local {
-		case "headerReference", "footerReference", "type", "titlePg", "pgNumType", "sectPrChange":
+		case "headerReference", "footerReference", "type", "titlePg", "sectPrChange":
 			child.Remove()
+		case "pgNumType":
+			// The numbers go on from the previous section, written the same way.
+			child.RemoveAttr(b.prefix + "start")
+			if len(child.Attrs()) == 0 {
+				child.Remove()
+			}
 		}
 	}
 	// The element of the previous section moves, so that a Section obtained
@@ -235,5 +241,65 @@ func (s *section) SetPage(style lauda.PageStyle) {
 	if style.FirstNumber > 0 {
 		set(s.property(b, "pgNumType"), "start", style.FirstNumber)
 	}
+	if style.NumberFormat != lauda.FormatDefault {
+		s.property(b, "pgNumType").SetAttr(b.prefix+"fmt", pageNumberFormats[style.NumberFormat])
+	}
+	if style.Columns > 0 || style.ColumnGap > 0 {
+		s.setColumns(b, style.Columns, style.ColumnGap)
+	}
+	s.setBorders(b, style.Borders)
+	if value, ok := pageAlignments[style.VAlign]; ok {
+		s.property(b, "vAlign").SetAttr(b.prefix+"val", value)
+	}
+	if style.Continuous {
+		s.property(b, "type").SetAttr(b.prefix+"val", "continuous")
+	}
 	s.doc.core.Changed(s.doc.mainPart)
+}
+
+var (
+	pageNumberFormats = map[lauda.NumberFormat]string{
+		lauda.FormatDecimal: "decimal", lauda.FormatLowerRoman: "lowerRoman", lauda.FormatUpperRoman: "upperRoman",
+		lauda.FormatLowerLetter: "lowerLetter", lauda.FormatUpperLetter: "upperLetter",
+	}
+	pageAlignments = map[lauda.VAlign]string{lauda.VAlignTop: "top", lauda.VAlignMiddle: "center", lauda.VAlignBottom: "bottom"}
+)
+
+// setColumns changes the number of columns, the space between them, or both.
+func (s *section) setColumns(b *builder, count int, gap lauda.Length) {
+	columns := s.property(b, "cols")
+	if count > 0 {
+		// Columns of different widths give way to equal ones.
+		for _, child := range slices.Clone(columns.Children()) {
+			child.Remove()
+		}
+		columns.RemoveAttr(b.prefix + "equalWidth")
+		columns.RemoveAttr(b.prefix + "num")
+		if count > 1 {
+			columns.SetAttr(b.prefix+"num", strconv.Itoa(count))
+		}
+		if count > 1 && gap == 0 && number(columns, "space") == 0 {
+			gap = document.DefaultColumnGap
+		}
+	}
+	if gap > 0 {
+		columns.SetAttr(b.prefix+"space", twips(gap))
+	}
+}
+
+// setBorders draws the sides that were asked, 4 points away from the text.
+func (s *section) setBorders(b *builder, borders lauda.Borders) {
+	next := b.el("pgBorders")
+	for i, side := range []lauda.Border{borders.Top, borders.Left, borders.Bottom, borders.Right} {
+		if line := b.border(borderOrder[i], side, "4"); line != nil {
+			next.Append(line)
+		}
+	}
+	switch old := childNamed(s.node, "pgBorders"); {
+	case len(next.Children()) == 0:
+	case old == nil:
+		document.InsertAfterAny(s.node, next, sectionOrder[:slices.Index(sectionOrder, "pgBorders")])
+	default:
+		mergeBorders(old, next)
+	}
 }

@@ -69,17 +69,35 @@ func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Pictur
 	if err != nil {
 		return picture, extent{}, err
 	}
-	width, height, err := picture.Size(style, d.textWidth())
+	width, height, err := picture.Size(style, columnWidth(d.lastSection()))
 	return picture, extent{width, height}, err
 }
 
 // textWidth is the page width without the side margins, from the last section.
 func (d *Document) textWidth() lauda.Length {
+	return widthOf(d.lastSection())
+}
+
+// lastSection is the w:sectPr of the last section, or nil.
+func (d *Document) lastSection() *xmltree.Node {
 	tree, err := d.core.Tree(d.mainPart)
 	if err != nil {
-		return defaultTextWidth
+		return nil
 	}
-	return widthOf(childNamed(childNamed(tree.Root(), "body"), "sectPr"))
+	return childNamed(childNamed(tree.Root(), "body"), "sectPr")
+}
+
+// columnWidth is the width of one column of the section.
+func columnWidth(section *xmltree.Node) lauda.Length {
+	width := widthOf(section)
+	columns := childNamed(section, "cols")
+	if count := number(columns, "num"); count > 1 {
+		gap := lauda.Inch(float64(number(columns, "space")) / 1440)
+		if narrow := (width - gap*lauda.Length(count-1)) / lauda.Length(count); narrow > 0 {
+			return narrow
+		}
+	}
+	return width
 }
 
 // widthAround is the text width of the section a node of the body is in. A node
@@ -96,10 +114,10 @@ func (d *Document) widthAround(node *xmltree.Node) lauda.Length {
 	siblings := body.Children()
 	for _, sibling := range siblings[slices.Index(siblings, node):] {
 		if section := sectionOf(sibling); word(sibling) == "p" && section != nil {
-			return widthOf(section)
+			return columnWidth(section)
 		}
 	}
-	return d.textWidth()
+	return columnWidth(d.lastSection())
 }
 
 // widthOf reads the text width of a w:sectPr, which may be missing.

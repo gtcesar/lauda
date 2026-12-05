@@ -49,7 +49,35 @@ type PageStyle struct {
 	FooterDistance Length // from the bottom edge to the footer
 
 	FirstNumber int // restart the page numbering at this number
+	// NumberFormat is how page numbers are written: 1, i, I, a or A.
+	NumberFormat NumberFormat
+
+	Columns   int    // columns of text, up to 45; 1 goes back to a single one
+	ColumnGap Length // space between the columns; 1.27 cm when first set
+
+	// Borders are the lines around the text of each page, at a small distance. A
+	// side left at zero stays as it is.
+	Borders Borders
+
+	// VAlign places the text between the top and bottom margins. Only .docx has
+	// it: in a .odt, VAlignMiddle and VAlignBottom give ErrUnsupported.
+	VAlign VAlign
+	// Continuous starts the section on the same page as the previous one. Only
+	// .docx has it: a .odt gives ErrUnsupported.
+	Continuous bool
 }
+
+// NumberFormat is the way a number is written.
+type NumberFormat int
+
+const (
+	FormatDefault     NumberFormat = iota // stays as it is
+	FormatDecimal                         // 1, 2, 3
+	FormatLowerRoman                      // i, ii, iii
+	FormatUpperRoman                      // I, II, III
+	FormatLowerLetter                     // a, b, c
+	FormatUpperLetter                     // A, B, C
+)
 
 // PageKind says which pages of a section show a header or a footer.
 type PageKind int

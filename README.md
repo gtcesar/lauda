@@ -478,6 +478,20 @@ footer.AddParagraph().AddText("Page ").AddPageNumber().AddText(" of ").AddPageCo
 doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape})
 ```
 
+A section may also have columns, borders around the text and its own way of numbering
+the pages:
+
+```go
+doc.AddSection(lauda.PageStyle{
+	Columns:      2, // ColumnGap changes the space between them
+	NumberFormat: lauda.FormatLowerRoman,
+	Borders:      lauda.AllBorders(lauda.Border{Color: "1565C0"}),
+})
+```
+
+In `.docx` only, `Continuous: true` starts the section on the same page, and `VAlign`
+places the text between the top and bottom margins; a `.odt` returns `ErrUnsupported`.
+
 A new section shows the headers and footers of the previous one. Asking it for one gives
 an empty one of its own, also after the file was saved and opened again.
 
@@ -599,6 +613,7 @@ The code is the same; a few results are not, because the formats work differentl
 | Page numbers in a table of contents | empty until the editor updates it | shown by LibreOffice |
 | Rejecting a change of formatting | supported, except of numbering and merged cells | `ErrUnsupported` |
 | Content controls | `Controls`, `SetControl` | — |
+| Continuous sections, vertical alignment of pages | supported | `ErrUnsupported` |
 | `SetBlock` and block marks inside a list item | supported | `ErrUnsupported` |
 | A table added beside a list item | goes between the items | `Save` returns `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
