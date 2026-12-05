@@ -321,7 +321,8 @@ type Row interface {
 	Cells() []Cell
 	// Remove takes the row out of the table, and the table with its last row.
 	// A merged cell that starts in the row moves down with its content. It
-	// returns ErrUnsupported, changing nothing, for what Block.Remove refuses.
+	// returns ErrUnsupported, changing nothing, for what Block.Remove refuses,
+	// and when the cell that moves down would cover content of the row below.
 	Remove() error
 }
 

@@ -5,6 +5,7 @@ package odt
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -14,7 +15,11 @@ import (
 )
 
 // span is a cell from a row above that still covers the rows below it.
-type span struct{ rows, columns int }
+type span struct {
+	rows    int // rows still to cover
+	columns int
+	in      []*xmltree.Node // the rows the merge is in so far
+}
 
 type table struct {
 	*builder
@@ -143,6 +148,12 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 
 	r := &row{builder: t.builder, table: t, node: node, covered: map[int]span{}}
 	for column, s := range t.pending {
+		// A merge whose rows were all removed has ended.
+		if !slices.ContainsFunc(s.in, func(row *xmltree.Node) bool { return !t.doc.core.Stale(row) }) {
+			delete(t.pending, column)
+			continue
+		}
+		s.in = append(s.in, node)
 		r.covered[column] = s
 		if s.rows--; s.rows == 0 {
 			delete(t.pending, column)
@@ -210,7 +221,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	}
 	if s.RowSpan > 1 {
 		node.SetAttr("table:number-rows-spanned", strconv.Itoa(s.RowSpan))
-		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns}
+		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, in: []*xmltree.Node{r.node}}
 	}
 	placeholder := r.el("text:p")
 	node.Append(placeholder)

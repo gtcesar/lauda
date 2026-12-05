@@ -6,6 +6,7 @@ package docx
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -55,6 +56,26 @@ func cellAt(row *xmltree.Node, column int) (gridCell, bool) {
 		}
 	}
 	return gridCell{}, false
+}
+
+// hidesNothing reports a continuation cell with nothing the merge could be hiding.
+func hidesNothing(cell *xmltree.Node) bool {
+	empty := !bookmarked(cell)
+	cell.Walk(func(node *xmltree.Node) bool {
+		switch {
+		case node == cell:
+		case node.Kind() == xmltree.TextKind:
+			empty = empty && strings.TrimSpace(node.Text()) == ""
+		case node.Kind() != xmltree.ElementKind:
+		case word(node) == "tcPr" || word(node) == "pPr" || word(node) == "rPr" ||
+			word(node) == "bookmarkStart" || word(node) == "bookmarkEnd":
+			return false
+		case word(node) != "p" && word(node) != "r" && word(node) != "t" && word(node) != "proofErr":
+			empty = false
+		}
+		return empty
+	})
+	return empty
 }
 
 // copyChildren appends to target copies of the children not named in skip.
@@ -148,7 +169,7 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 			}
 		}
 		added, cellProps := t.el("tc"), t.el("tcPr")
-		copyChildren(cellProps, childNamed(cell.node, "tcPr"),
+		copyChildren(cellProps, childNamed(source, "tcPr"),
 			"vMerge", "hMerge", "cellIns", "cellDel", "cellMerge", "tcPrChange")
 		appendIfFilled(added, cellProps)
 		added.Append(t.emptyLike(source))
@@ -212,6 +233,11 @@ func (r *row) Remove() error {
 	}
 	if what != "" {
 		return fmt.Errorf("%w: cannot remove a row that holds %s", lauda.ErrUnsupported, what)
+	}
+	for _, m := range moves {
+		if !hidesNothing(m.to) {
+			return fmt.Errorf("%w: cannot remove a row over a merged cell that hides content", lauda.ErrUnsupported)
+		}
 	}
 
 	// With its properties, which say where the merge starts and how it looks.

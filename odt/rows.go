@@ -41,15 +41,27 @@ func cellPositions(row *xmltree.Node) ([]*xmltree.Node, error) {
 }
 
 // expand writes each repeated cell of a row on its own, so one can be changed.
-func expand(row *xmltree.Node) {
-	for _, child := range row.Children() {
+// The copies lose what only one object may have.
+func (r *row) expand(node *xmltree.Node) error {
+	var copies []*xmltree.Node
+	for _, child := range node.Children() {
 		if times := number(child, "table:number-columns-repeated"); isCell(child) && times > 1 {
 			child.RemoveAttr("table:number-columns-repeated")
 			for range min(times, maxColumns) - 1 {
-				child.InsertAfter(child.Clone())
+				copied := child.Clone()
+				child.InsertAfter(copied)
+				copies = append(copies, copied)
 			}
 		}
 	}
+	return repeater{r.doc}.Renew(r.part, copies)
+}
+
+// hidesNothing reports a cell with nothing in it but empty paragraphs.
+func hidesNothing(cell *xmltree.Node) bool {
+	return !slices.ContainsFunc(cell.Children(), func(child *xmltree.Node) bool {
+		return child.Kind() == xmltree.ElementKind && !emptyParagraph(child)
+	})
 }
 
 // origin is the cell that fills a place: itself, or a merged one.
@@ -241,6 +253,19 @@ func (r *row) Remove() error {
 		return fmt.Errorf("%w: cannot remove a row that holds %s", lauda.ErrUnsupported, what)
 	}
 
+	// Everything is checked before anything is changed.
+	if len(moves) > 0 {
+		below, err := cellPositions(rows[at+1])
+		if err != nil {
+			return err
+		}
+		for _, m := range moves {
+			if m.column < len(below) && !hidesNothing(below[m.column]) {
+				return fmt.Errorf("%w: cannot remove a row over a merged cell that hides content", lauda.ErrUnsupported)
+			}
+		}
+	}
+
 	span := func(cell *xmltree.Node, rows int) {
 		if rows > 1 {
 			cell.SetAttr("table:number-rows-spanned", strconv.Itoa(rows))
@@ -257,7 +282,9 @@ func (r *row) Remove() error {
 		}
 	}
 	if len(moves) > 0 {
-		expand(rows[at+1])
+		if err := r.expand(rows[at+1]); err != nil {
+			return err
+		}
 		below, err := cellPositions(rows[at+1])
 		if err != nil {
 			return err

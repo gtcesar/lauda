@@ -106,12 +106,11 @@ var _ lauda.Container = (*container)(nil)
 func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Writing(c.parent)
 	// A paragraph found by Blocks may have been written in since.
-	if c.placeholder != nil {
-		if onlyProperties(c.placeholder) {
-			c.placeholder.Remove()
-		}
-		c.placeholder = nil
+	if c.holding() {
+		c.placeholder.Remove()
+		c.doc.core.Removed(c.placeholder) // writing to it now is an error
 	}
+	c.placeholder = nil
 	if c.anchor != nil {
 		c.insert(block)
 		return
@@ -133,10 +132,25 @@ func (c *container) add(block *xmltree.Node) {
 	c.doc.core.Changed(c.part)
 }
 
+// holding reports whether the placeholder is still there, empty and the last
+// element. Another reference to the same cell may have used it or added after.
+func (c *container) holding() bool {
+	if c.placeholder == nil || c.placeholder.Parent() != c.parent || !onlyProperties(c.placeholder) {
+		return false
+	}
+	children := c.parent.Children()
+	for i := len(children) - 1; i >= 0; i-- {
+		if children[i].Kind() == xmltree.ElementKind {
+			return children[i] == c.placeholder
+		}
+	}
+	return false
+}
+
 // AddParagraph appends an empty paragraph.
 func (c *container) AddParagraph(style ...lauda.ParagraphStyle) lauda.Paragraph {
 	// The empty paragraph of a cell takes the first text, with its formatting.
-	if c.placeholder != nil && onlyProperties(c.placeholder) {
+	if c.holding() {
 		c.doc.core.Writing(c.parent)
 		return c.claim(first(style))
 	}

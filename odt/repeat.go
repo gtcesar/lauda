@@ -192,7 +192,16 @@ func (repeater) CheckMarker(paragraph *xmltree.Node) error {
 	if parent := paragraph.Parent(); parent != nil && parent.Is("text:list-item") {
 		return fmt.Errorf("%w: block mark inside a list item", lauda.ErrUnsupported)
 	}
-	if what := holds(paragraph); what != "" {
+	what := holds(paragraph)
+	paragraph.Walk(func(node *xmltree.Node) bool {
+		kind := textName(node)
+		if what == "" && (strings.HasPrefix(kind, "bookmark") && kind != "bookmark-ref" ||
+			strings.HasPrefix(kind, "reference-mark") && kind != "reference-ref") {
+			what = "a bookmark"
+		}
+		return what == ""
+	})
+	if what != "" {
 		return fmt.Errorf("%w: the paragraph of a block mark also holds %s", lauda.ErrUnsupported, what)
 	}
 	return nil
@@ -244,6 +253,9 @@ func (r repeater) RemoveMarker(part string, paragraph *xmltree.Node) error {
 	paragraph.Remove()
 	return nil
 }
+
+// Discard has nothing to do: notes and comments are written in place.
+func (repeater) Discard(string, *xmltree.Node) error { return nil }
 
 // Tidy removes a table left without rows.
 func (repeater) Tidy(_ string, parent *xmltree.Node) error {

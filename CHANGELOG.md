@@ -8,6 +8,21 @@
   Until now it filled the page. With a column of no width it still does.
 - In `.odt`, a centred or right aligned table that starts a section no longer loses the
   section.
+- Writing through two references to the same empty cell no longer loses what one of them
+  wrote. Writing to the empty paragraph a table has replaced makes `Save` fail instead of
+  losing the text.
+- `Row.Remove` no longer writes a merged cell over content hidden under it in the row
+  below: it returns `ErrUnsupported`.
+- In `.odt`, `Row.Remove` no longer changes the table before failing on a row of too many
+  columns, nor repeats `xml:id` values.
+- In a new table, removing the row where a `RowSpan` starts, with no row after it, no
+  longer leaves the next rows continuing a merge that is gone.
+- In `.docx`, a row added after a vertical merge looks like the cell that starts the merge.
+- A `RepeatRow` or `RepeatBlock` that gives up no longer leaves in the `.docx` the comments
+  and notes written by the copies.
+- `RepeatBlock` no longer drops a bookmark that is in the paragraph of a block mark: it
+  returns `ErrUnsupported`.
+- In `.docx`, `SetText` on an empty paragraph with a bookmark keeps its formatting.
 
 ## 0.20.0 — 2026-12-05
 

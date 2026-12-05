@@ -5,6 +5,7 @@ package docx
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 
 	"github.com/gtcesar/lauda"
@@ -19,6 +20,7 @@ type span struct {
 	width   lauda.Length
 
 	style lauda.CellStyle // the covered cells look like the one that covers them
+	in    []*xmltree.Node // the rows the merge is in so far
 }
 
 type table struct {
@@ -100,6 +102,12 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 
 	r := &row{builder: t.builder, table: t, node: node, covered: map[int]span{}}
 	for column, s := range t.pending {
+		// A merge whose rows were all removed has ended.
+		if !slices.ContainsFunc(s.in, func(row *xmltree.Node) bool { return !t.doc.core.Stale(row) }) {
+			delete(t.pending, column)
+			continue
+		}
+		s.in = append(s.in, node)
 		r.covered[column] = s
 		if s.rows--; s.rows == 0 {
 			delete(t.pending, column)
@@ -187,7 +195,7 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	merge := ""
 	if s.RowSpan > 1 {
 		merge = "restart"
-		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width, style: s}
+		r.table.pending[r.column] = span{rows: s.RowSpan - 1, columns: columns, width: width, style: s, in: []*xmltree.Node{r.node}}
 	}
 	node := r.cell(width, columns, merge, s)
 	placeholder := r.el("p")

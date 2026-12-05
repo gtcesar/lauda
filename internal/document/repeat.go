@@ -94,6 +94,9 @@ type Repeater interface {
 	Renew(part string, nodes []*xmltree.Node) error
 	// RemoveMarker takes away the paragraph of a block mark.
 	RemoveMarker(part string, paragraph *xmltree.Node) error
+	// Discard drops what was written elsewhere for content that is given up,
+	// such as a comment. It is called while the content is still in the tree.
+	Discard(part string, node *xmltree.Node) error
 	// Tidy repairs what holds a place where content was removed.
 	Tidy(part string, parent *xmltree.Node) error
 }
@@ -222,6 +225,9 @@ func (b *Base) repeat(format Repeater, places []place, times int, fill func(int,
 		for _, scope := range scopes {
 			if !done {
 				for _, node := range slices.Clone(scope.nodes()) {
+					if discardErr := format.Discard(scope.Part, node); err == nil {
+						err = discardErr
+					}
 					node.Remove()
 				}
 			}

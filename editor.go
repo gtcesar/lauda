@@ -33,7 +33,9 @@ type Editor interface {
 	RepeatRow(mark string, times int, fill func(i int, item Fragment) error) (int, error)
 	// RepeatBlock repeats what is between a paragraph ${name} and a paragraph
 	// ${/name}, and removes those two. Zero removes the content too, so it also
-	// serves to show or hide a part of a template. fill may be nil.
+	// serves to show or hide a part of a template. fill may be nil. A paragraph
+	// ${name} or ${/name} that also holds a bookmark, or anything else that
+	// would be lost with it, gives ErrUnsupported, and nothing changes.
 	RepeatBlock(name string, times int, fill func(i int, item Fragment) error) (int, error)
 	// Section returns the last section.
 	Section() (Section, error)

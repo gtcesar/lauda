@@ -223,7 +223,7 @@ func (p *paragraph) SetText(text string, style ...lauda.TextStyle) error {
 	var base *xmltree.Node
 	if runs := textRuns(p.node); len(runs) > 0 {
 		base = childNamed(runs[0], "rPr")
-	} else if len(content) == 0 {
+	} else {
 		base = childNamed(childNamed(p.node, "pPr"), "rPr")
 	}
 	var run *xmltree.Node

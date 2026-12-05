@@ -205,8 +205,32 @@ func uncopiable(nodes []*xmltree.Node) string {
 	return found
 }
 
+// bookmarked reports a bookmark, or half of one, that something can point to.
+// The one Word keeps where the cursor was does not count.
+func bookmarked(root *xmltree.Node) bool {
+	cursor := map[string]bool{} // ids of the ones that do not count
+	found := false
+	root.Walk(func(node *xmltree.Node) bool {
+		switch word(node) {
+		case "bookmarkStart":
+			if attribute(node, "name") == "_GoBack" {
+				cursor[attribute(node, "id")] = true
+			} else {
+				found = true
+			}
+		case "bookmarkEnd":
+			found = found || !cursor[attribute(node, "id")]
+		}
+		return !found
+	})
+	return found
+}
+
 func (repeater) CheckMarker(paragraph *xmltree.Node) error {
 	what := holds(paragraph)
+	if what == "" && bookmarked(paragraph) {
+		what = "a bookmark"
+	}
 	if props := childNamed(paragraph, "pPr"); props != nil && childNamed(props, "sectPr") != nil {
 		what = "the end of a section"
 	}
@@ -250,6 +274,11 @@ func (r repeater) Renew(_ string, nodes []*xmltree.Node) error {
 		node.SetAttr("id", strconv.Itoa(id))
 	}
 	return nil
+}
+
+// Discard removes the notes and comments written for a copy that is given up.
+func (r repeater) Discard(part string, node *xmltree.Node) error {
+	return inliner{r.doc}.Discard(part, node)
 }
 
 func (r repeater) RemoveMarker(part string, paragraph *xmltree.Node) error {
