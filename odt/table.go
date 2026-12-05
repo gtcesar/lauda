@@ -37,6 +37,9 @@ type table struct {
 // AddTable appends a table. It needs at least one row with one cell.
 func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	s := document.First(style)
+	if err := document.CheckTableStyle(s); err != nil {
+		c.doc.core.Fail(err)
+	}
 	node := c.el("table:table", "table:name", c.doc.newName("Table"))
 	// "collapsing": two cells that touch share one line, as in a .docx.
 	props := c.el("style:table-properties", "table:border-model", "collapsing")
@@ -54,7 +57,7 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	node.SetAttr("table:style-name", c.auto("table", "", []*xmltree.Node{props}))
 	c.add(node)
 	c.doc.core.Check(func() error {
-		if node.Parent() == nil {
+		if node.Parent() == nil || c.doc.core.Stale(node) {
 			return nil // removed since
 		}
 		return document.CheckTable(node, "table-row", "table-cell", "covered-table-cell")
@@ -119,8 +122,16 @@ type row struct {
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	t.doc.core.Writing(t.node)
 	s := document.First(style)
+	if err := document.CheckRow(s); err != nil {
+		t.doc.core.Fail(err)
+	}
 	if t.existing {
 		return t.newRow(s)
+	}
+	// Only the first rows of a table can repeat on every page.
+	if s.Header && t.body {
+		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
+		s.Header = false
 	}
 	node := t.el("table:table-row")
 	props := t.el("style:table-row-properties")
@@ -133,8 +144,7 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	if len(props.Attrs()) > 0 {
 		node.SetAttr("table:style-name", t.auto("table-row", "", []*xmltree.Node{props}))
 	}
-	// Only the first rows of a table can repeat on every page.
-	if s.Header && !t.body {
+	if s.Header {
 		if t.headerRows == nil {
 			t.headerRows = t.el("table:table-header-rows")
 			t.node.Append(t.headerRows)
@@ -192,6 +202,10 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 		return &container{builder: r.builder, parent: r.el("table:table-cell")}
 	}
 	s := document.First(style)
+	if width < 0 {
+		r.doc.core.Fail(fmt.Errorf("%w: negative cell width", lauda.ErrInvalidStyle))
+		width = 0
+	}
 	columns := max(s.ColSpan, 1)
 	if err := document.CheckCell(s); err != nil {
 		r.doc.core.Fail(err)

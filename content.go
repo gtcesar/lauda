@@ -172,7 +172,7 @@ type TableStyle struct {
 // RowStyle formats a table row.
 type RowStyle struct {
 	Height  Length // minimum height
-	Header  bool   // repeat at the top of every page
+	Header  bool   // repeat at the top of every page; only for the first rows
 	NoSplit bool   // do not break the row between pages
 }
 
@@ -276,7 +276,8 @@ type Paragraph interface {
 	// paragraph of the comment, where its text is added. Comments are only
 	// accepted in the body.
 	AddComment(author string) Paragraph
-	// Text returns what the paragraph reads as.
+	// Text returns what the paragraph reads as. It is empty for a paragraph that
+	// would expand past the limit Document.Text reports with ErrTooLarge.
 	Text() string
 	// Style returns the name of the paragraph style, or "" for the default one.
 	Style() string

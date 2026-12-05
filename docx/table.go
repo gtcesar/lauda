@@ -27,12 +27,16 @@ type table struct {
 	*builder
 	node, grid *xmltree.Node
 	pending    map[int]span // by starting column
+	body       bool         // an ordinary row was already added
 	existing   bool         // found in the document: rows follow the last one
 }
 
 // AddTable appends a table. It needs at least one row with one cell.
 func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	s := first(style)
+	if err := document.CheckTableStyle(s); err != nil {
+		c.doc.core.Fail(err)
+	}
 	node, props := c.el("tbl"), c.el("tblPr")
 
 	if s.Width > 0 {
@@ -62,7 +66,7 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	node.Append(props, grid)
 	c.add(node)
 	c.doc.core.Check(func() error {
-		if node.Parent() == nil {
+		if node.Parent() == nil || c.doc.core.Stale(node) {
 			return nil // removed since
 		}
 		return document.CheckTable(node, "tr", "tc")
@@ -83,9 +87,18 @@ type row struct {
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	t.doc.core.Writing(t.node)
 	s := first(style)
+	if err := document.CheckRow(s); err != nil {
+		t.doc.core.Fail(err)
+	}
 	if t.existing {
 		return t.newRow(s)
 	}
+	// Only the first rows of a table can repeat on every page.
+	if s.Header && t.body {
+		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
+		s.Header = false
+	}
+	t.body = t.body || !s.Header
 	node, props := t.el("tr"), t.el("trPr")
 	if s.NoSplit {
 		props.Append(t.el("cantSplit"))
@@ -182,6 +195,10 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 		return &container{builder: r.builder, parent: r.el("tc"), cell: true}
 	}
 	s := first(style)
+	if width < 0 {
+		r.doc.core.Fail(fmt.Errorf("%w: negative cell width", lauda.ErrInvalidStyle))
+		width = 0
+	}
 	columns := max(s.ColSpan, 1)
 	if err := document.CheckCell(s); err != nil {
 		r.doc.core.Fail(err)

@@ -34,7 +34,7 @@ func (d *Document) SetBlock(name string, build func(lauda.Container)) (int, erro
 }
 
 // setBlock is SetBlock in the whole document or in a scope.
-func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda.Container)) (int, error) {
+func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda.Container)) (count int, err error) {
 	marks, err := d.core.Alone(scope, name)
 	if err != nil {
 		return 0, err
@@ -57,33 +57,66 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 		paragraphs[i] = mark.Node
 	}
 	twins := d.core.Twins(paragraphs)
+
+	// Everything is built first, beside the marks, so that it is all or nothing.
 	built := make([][]*xmltree.Node, len(marks))
-	count := 0
+	done := false
+	// A defer also runs if build panics.
+	defer func() {
+		if done {
+			return
+		}
+		for i, nodes := range built {
+			for _, node := range nodes {
+				if discardErr := (inliner{d}).Discard(marks[i].Part, node); err == nil {
+					err = discardErr
+				}
+				node.Remove()
+				d.core.Removed(node)
+			}
+		}
+	}()
+	for i, mark := range marks {
+		b, _, err := d.builder(mark.Part)
+		if err != nil {
+			return 0, err
+		}
+		parent := mark.Node.Parent()
+		before := parent.Children()
+		refused := d.core.Trial(func() {
+			if j := twins[i]; j >= 0 {
+				for _, node := range built[j] {
+					copied := node.Clone()
+					mark.Node.InsertBefore(copied)
+				}
+				return
+			}
+			build(&container{builder: b, parent: parent, before: mark.Node, place: true})
+		})
+		for _, node := range parent.Children() {
+			if !slices.Contains(before, node) {
+				built[i] = append(built[i], node)
+			}
+		}
+		if refused == nil && twins[i] >= 0 {
+			refused = inliner{d}.Copy(mark.Part, built[i])
+		}
+		if refused != nil {
+			return 0, refused
+		}
+	}
+	done = true
+
 	for i, mark := range marks {
 		b, _, err := d.builder(mark.Part)
 		if err != nil {
 			return count, err
 		}
 		parent := mark.Node.Parent()
-		keepPageBreak(b, mark.Node)
-		if j := twins[i]; j >= 0 {
-			var copies []*xmltree.Node
-			for _, node := range built[j] {
-				copied := node.Clone()
-				mark.Node.InsertBefore(copied)
-				copies = append(copies, copied)
-			}
-			if err := (inliner{d}).Copy(mark.Part, copies); err != nil {
-				return count, err
-			}
-		} else {
-			before := parent.Children()
-			build(&container{builder: b, parent: parent, before: mark.Node, place: true})
-			for _, node := range parent.Children() {
-				if !slices.Contains(before, node) {
-					built[i] = append(built[i], node)
-				}
-			}
+		// A "page break before" stays ahead of the new content.
+		if keep := keepPageBreak(b, mark.Node); keep != nil && len(built[i]) > 0 {
+			keep.Remove()
+			built[i][0].InsertBefore(keep)
 		}
 		removeMark(b, parent, mark.Node)
 		d.core.Changed(mark.Part)
@@ -126,25 +159,26 @@ func holds(paragraph *xmltree.Node) string {
 }
 
 // keepPageBreak leaves a "page break before" where it was: it moves to an empty
-// paragraph that stays ahead of the new content.
-func keepPageBreak(b *builder, paragraph *xmltree.Node) {
+// paragraph put ahead of this one, which it returns, or nil.
+func keepPageBreak(b *builder, paragraph *xmltree.Node) *xmltree.Node {
 	props := childNamed(paragraph, "pPr")
 	if props == nil {
-		return
+		return nil
 	}
 	pageBreak := childNamed(props, "pageBreakBefore")
 	if pageBreak == nil {
-		return
+		return nil
 	}
 	switch attribute(pageBreak, "val") {
 	case "0", "false", "off":
-		return
+		return nil
 	}
 	keep, keepProps := b.el("p"), b.el("pPr")
 	pageBreak.Remove()
 	keepProps.Append(pageBreak)
 	keep.Append(keepProps)
 	paragraph.InsertBefore(keep)
+	return keep
 }
 
 // removeMark takes the paragraph of the mark away without breaking the rules

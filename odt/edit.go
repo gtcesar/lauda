@@ -143,7 +143,10 @@ func (b *builder) remove(node *xmltree.Node, kind func(*xmltree.Node) bool) erro
 	var keep *xmltree.Node
 	switch {
 	case isParagraph(node) && b.breaksBefore(node):
-		keep = b.el("text:p", "text:style-name", attributeOf(node, "style-name"))
+		// The break alone: borders or a background would show on the empty line.
+		kind, _ := childElement(b.styleOf(node), "style:paragraph-properties").Attr("fo:break-before")
+		props := b.el("style:paragraph-properties", "fo:break-before", kind)
+		keep = b.el("text:p", "text:style-name", b.auto("paragraph", b.standard(), []*xmltree.Node{props}))
 	case isTable(node) && b.breaksTable(node):
 		keep = b.paragraphElement(lauda.ParagraphStyle{PageBreakBefore: true}, 0)
 	}

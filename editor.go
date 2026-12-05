@@ -11,7 +11,8 @@ type Editor interface {
 	// SetBlock replaces each paragraph whose whole text is ${name} with what
 	// build adds. A paragraph that also holds a picture, a note, a comment, a
 	// bookmark or another thing that would be lost gives ErrUnsupported, and
-	// nothing changes.
+	// nothing changes. The same if something build asks for cannot be done: the
+	// error is returned.
 	SetBlock(name string, build func(Container)) (int, error)
 	// SetInline replaces every mark ${name} with what build adds to the line,
 	// keeping the text around it. What is added starts with the formatting of the
@@ -19,7 +20,8 @@ type Editor interface {
 	// once for each place, in reading order, and the paragraph it receives is
 	// valid only while it runs; if it adds nothing, or is nil, the mark is only
 	// removed. A place that cannot hold what was added, such as a link where the
-	// mark is already inside one, gives ErrUnsupported, and nothing changes.
+	// mark is already inside one, gives ErrUnsupported, and nothing changes. The
+	// same if something build asks for cannot be done: the error is returned.
 	SetInline(name string, build func(Paragraph)) (int, error)
 	// SetImage replaces every mark ${name} with an image.
 	SetImage(name string, data []byte, style ...ImageStyle) (int, error)
@@ -47,7 +49,7 @@ type Editor interface {
 	// Properties reads the title, author and other descriptions of the document.
 	Properties() (Properties, error)
 	// SetProperties writes the fields that are filled; an empty field keeps
-	// what the document has.
+	// what the document has. Keywords with no word count as empty.
 	SetProperties(properties Properties) error
 	// DefineStyle stores a named style in the document.
 	DefineStyle(style NamedStyle) error

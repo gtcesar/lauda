@@ -131,6 +131,10 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 		return &row{builder: t.builder, table: t, node: node, existing: true}
 	}
 	model := rows[len(rows)-1]
+	if s.Header && !isHeader(model) {
+		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
+		s.Header = false
+	}
 	if exceptions := childNamed(model, "tblPrEx"); exceptions != nil {
 		node.Append(exceptions.Clone())
 	}

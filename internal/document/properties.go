@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
@@ -82,6 +83,13 @@ func SetElements(root, parent *xmltree.Node, name Name, values ...string) []*xml
 		node.Remove()
 	}
 	return added
+}
+
+// NothingToWrite reports properties with no field filled. Keywords made only of
+// commas have no word.
+func NothingToWrite(p lauda.Properties) bool {
+	return p.Title == "" && p.Subject == "" && p.Author == "" && p.Description == "" &&
+		len(Keywords(p.Keywords)) == 0 && p.Created.IsZero() && p.Modified.IsZero()
 }
 
 // Keywords splits a list written with commas.

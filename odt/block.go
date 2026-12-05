@@ -4,6 +4,7 @@ package odt
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/gtcesar/lauda"
@@ -66,22 +67,54 @@ func (d *Document) setBlock(scope *document.Scope, name string, build func(lauda
 			return 0, fmt.Errorf("%w: a paragraph to be replaced also holds %s", lauda.ErrUnsupported, what)
 		}
 	}
-	for count, mark := range marks {
+	// Everything is built first, beside the marks, so that it is all or nothing.
+	var built []*xmltree.Node
+	follows := make([]bool, len(marks)) // the content goes after the paragraph
+	done := false
+	// A defer also runs if build panics.
+	defer func() {
+		if done {
+			return
+		}
+		d.bookmarks = nil // read again, without the ones just dropped
+		for _, node := range built {
+			node.Remove()
+			d.core.Removed(node)
+		}
+	}()
+	for i, mark := range marks {
 		b, err := d.builder(mark.Part)
 		if err != nil {
-			return count, err
+			return 0, err
 		}
 		parent := mark.Node.Parent()
 		// A paragraph that starts a page or a section stays, empty, and the
 		// content follows it.
-		if b.breakOf(mark.Node) != "" || b.breaksBefore(mark.Node) {
-			after := &container{builder: b, parent: parent, before: nextSibling(mark.Node), place: true}
+		next := mark.Node
+		if follows[i] = b.breakOf(mark.Node) != "" || b.breaksBefore(mark.Node); follows[i] {
+			next = nextSibling(mark.Node)
+		}
+		before := parent.Children()
+		refused := d.core.Trial(func() {
+			build(&container{builder: b, parent: parent, before: next, place: true})
+		})
+		for _, node := range parent.Children() {
+			if !slices.Contains(before, node) {
+				built = append(built, node)
+			}
+		}
+		if refused != nil {
+			return 0, refused
+		}
+	}
+	done = true
+
+	for i, mark := range marks {
+		if follows[i] {
 			for _, child := range mark.Node.Children() {
 				child.Remove()
 			}
-			build(after)
 		} else {
-			build(&container{builder: b, parent: parent, before: mark.Node, place: true})
 			mark.Node.Remove()
 		}
 		d.core.Changed(mark.Part)

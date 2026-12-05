@@ -108,6 +108,17 @@ func (b *Base) Fail(err error) {
 	}
 }
 
+// Trial runs build and returns what it would have left for Save to report,
+// which is not kept: the caller gives up what was built.
+func (b *Base) Trial(build func()) (err error) {
+	before := b.err
+	b.err = nil
+	// A defer also runs if build panics.
+	defer func() { err, b.err = b.err, before }()
+	build()
+	return nil
+}
+
 // Err returns the first problem found while building content, which Save would
 // report; nil if there is none.
 func (b *Base) Err() error { return b.err }

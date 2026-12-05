@@ -37,6 +37,18 @@
 - In `.odt`, a style defined with the name of one made for hand formatting no longer takes
   its look.
 - A part is no longer declared twice in `[Content_Types].xml`.
+- `SetInline` and `SetBlock` return the error of something `build` could not do, and change
+  nothing. Until now they reported success and `Save` failed afterwards.
+- A header row after an ordinary one is refused with `ErrUnsupported`. Until now it was
+  written where it would not repeat.
+- Negative widths and heights of tables, rows and cells, and unknown alignments, are refused
+  with `ErrInvalidStyle`.
+- In `.odt`, `Paragraph.Replace` returns `ErrTooLarge` for a paragraph that would expand to
+  too many spaces, and `Paragraph.Text` returns nothing instead of part of it.
+- `Keywords` made only of commas keeps the keywords of the document, in both formats.
+- `SetProperties` with nothing to write creates no part.
+- In `.odt`, removing a paragraph that breaks the page keeps the break without its borders
+  and background.
 
 ## 0.20.0 — 2026-12-05
 

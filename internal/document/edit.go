@@ -73,6 +73,9 @@ func (b *Base) Replace(part string, paragraph *xmltree.Node, old, new string) (i
 	if old == "" {
 		return 0, fmt.Errorf("%w: nothing to look for", lauda.ErrInvalidReference)
 	}
+	if err := b.dialect.Check(paragraph); err != nil {
+		return 0, err
+	}
 	pieces := b.dialect.Pieces(paragraph)
 	text := join(pieces)
 	var edits []edit

@@ -139,6 +139,8 @@ _, err = doc.SetInline("verdict", func(p lauda.Paragraph) {
   while it runs. If it adds nothing, or is `nil`, the mark is just removed.
 - A link cannot go where the mark is already inside a link or, in `.docx`, inside a control
   of plain text: `ErrUnsupported`, and the content stays as it was.
+- If something `build` asks for cannot be done, such as a footnote for a mark in a header or
+  an invalid style, `SetInline` and `SetBlock` return that error and change nothing.
 - For paragraphs and tables, use `SetBlock`.
 
 ## 🔁 Repeat rows and blocks
@@ -232,7 +234,8 @@ accept the same content.
 
 A table needs at least one row, and each row a cell or a place taken by a merged cell from
 above: `Save` returns `ErrInvalidStyle` until it does. Merged cells that overlap, and
-negative sizes or spaces, are refused with the same error.
+negative sizes or spaces, are refused with the same error. A header row after an ordinary
+one is refused with `ErrUnsupported`.
 
 ### Formatting text
 
@@ -406,8 +409,8 @@ for _, block := range body.Blocks() {
 - The first text added to an empty cell goes into its empty paragraph and keeps its
   formatting. What you set in a `TextStyle` or `ParagraphStyle` wins; a named paragraph
   style replaces the formatting of the text.
-- The new row is not part of a vertical merge, nor a header row, unless you ask for the
-  header.
+- The new row is not part of a vertical merge. It is a header row only if you ask for it
+  and the table has nothing but header rows; otherwise asking makes `Save` fail.
 - Removing the first row of a merged cell moves the cell and its content down. Removing the
   last row removes the table.
 - `Row.Remove` refuses what `Remove` refuses.

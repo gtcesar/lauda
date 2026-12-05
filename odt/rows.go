@@ -120,6 +120,16 @@ func carriesValue(a xmltree.Attr) bool {
 	return a.Name.Prefix == "office" || a.Name.String() == "table:formula" || a.Name.String() == "xml:id"
 }
 
+// inHeader reports a row among those repeated on every page.
+func inHeader(table, row *xmltree.Node) bool {
+	for parent := row.Parent(); parent != nil && parent != table; parent = parent.Parent() {
+		if parent.Is("table:table-header-rows") {
+			return true
+		}
+	}
+	return false
+}
+
 // newRow appends to a table of the document a row like its last one, with its
 // cells empty.
 func (t *table) newRow(s lauda.RowStyle) lauda.Row {
@@ -131,6 +141,10 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 		return result
 	}
 	model := rows[len(rows)-1]
+	if s.Header && !inHeader(t.node, model) {
+		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
+		s.Header = false
+	}
 	for _, a := range model.Attrs() {
 		if name := a.Name.String(); name != "table:number-rows-repeated" && name != "xml:id" {
 			node.SetAttr(name, a.Value)

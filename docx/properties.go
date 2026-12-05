@@ -71,6 +71,12 @@ func (d *Document) Properties() (lauda.Properties, error) {
 
 // SetProperties writes the fields that are filled and keeps the others.
 func (d *Document) SetProperties(properties lauda.Properties) error {
+	if document.NothingToWrite(properties) {
+		return nil
+	}
+	if len(document.Keywords(properties.Keywords)) == 0 {
+		properties.Keywords = "" // keeps the ones there
+	}
 	part, err := d.corePart()
 	if err != nil {
 		return err

@@ -141,6 +141,10 @@ func (b *Base) Text() (string, error) {
 
 // PlainText returns the text of one paragraph, as it reads.
 func (b *Base) PlainText(paragraph *xmltree.Node) string {
+	// Too much to read: nothing, rather than part of it.
+	if b.dialect.Check(paragraph) != nil {
+		return ""
+	}
 	return read(b.dialect.Pieces(paragraph))
 }
 

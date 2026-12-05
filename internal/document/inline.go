@@ -144,7 +144,9 @@ func (b *Base) SetInline(format Inliner, scope *Scope, name string, build func(l
 			continue
 		}
 		if build != nil {
-			build(draft.Paragraph)
+			if err := b.Trial(func() { build(draft.Paragraph) }); err != nil {
+				return 0, err
+			}
 		}
 		if what := draft.Refused(); what != "" {
 			return 0, fmt.Errorf("%w: mark %q is where %s cannot go", lauda.ErrUnsupported, name, what)

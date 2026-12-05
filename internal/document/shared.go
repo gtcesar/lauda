@@ -170,6 +170,22 @@ func CheckNamed(style lauda.NamedStyle) error {
 	return CheckText(style.Text)
 }
 
+// CheckTableStyle refuses formatting of a table that cannot be written.
+func CheckTableStyle(style lauda.TableStyle) error {
+	if style.Width < 0 || style.Align < lauda.AlignDefault || style.Align > lauda.AlignJustify {
+		return fmt.Errorf("%w: table width or alignment", lauda.ErrInvalidStyle)
+	}
+	return nil
+}
+
+// CheckRow refuses formatting of a row that cannot be written.
+func CheckRow(style lauda.RowStyle) error {
+	if style.Height < 0 {
+		return fmt.Errorf("%w: negative row height", lauda.ErrInvalidStyle)
+	}
+	return nil
+}
+
 // CheckCell refuses formatting of a cell that cannot be written.
 func CheckCell(style lauda.CellStyle) error {
 	if style.ColSpan < 0 || style.RowSpan < 0 {
@@ -177,6 +193,9 @@ func CheckCell(style lauda.CellStyle) error {
 	}
 	if m := style.Margins; m != nil && min(m.Top, m.Right, m.Bottom, m.Left) < 0 {
 		return fmt.Errorf("%w: negative cell margin", lauda.ErrInvalidStyle)
+	}
+	if style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom {
+		return fmt.Errorf("%w: vertical alignment %d", lauda.ErrInvalidStyle, style.VAlign)
 	}
 	return checkBorders(style.Borders)
 }

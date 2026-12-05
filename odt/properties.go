@@ -68,6 +68,9 @@ func (d *Document) Properties() (lauda.Properties, error) {
 
 // SetProperties writes the fields that are filled and keeps the others.
 func (d *Document) SetProperties(properties lauda.Properties) error {
+	if document.NothingToWrite(properties) {
+		return nil
+	}
 	office := namespaces[0].uri
 	if !d.core.Package.Has(metaPart) {
 		empty := `<?xml version="1.0" encoding="UTF-8"?>` + "\n" +
