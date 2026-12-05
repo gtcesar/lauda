@@ -5,10 +5,13 @@
 **Word (`.docx`) and OpenDocument (`.odt`) documents in pure Go.**<br>
 Fill templates, write reports, review documents — one API, two formats.
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/gtcesar/lauda.svg)](https://pkg.go.dev/github.com/gtcesar/lauda)
 ![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Status](https://img.shields.io/badge/status-1.0%20%C2%B7%20stable%20API-brightgreen)
+
+**[📖 Documentation](https://github.com/gtcesar/lauda/wiki)** · [Changelog](CHANGELOG.md) · [Releases](https://github.com/gtcesar/lauda/releases)
 
 <br>
 
@@ -20,11 +23,10 @@ Fill templates, write reports, review documents — one API, two formats.
 
 ---
 
-> *Lauda* is Portuguese for a page of text.
-
 ## 📚 Contents
 
-[Why](#-why) · [Install](#-install) · [Fill a template](#-fill-a-template) ·
+[Why](#-why) · [Install](#-install) · [Open and save](#-open-and-save) ·
+[Fill a template](#-fill-a-template) ·
 [Formatted text in a line](#%EF%B8%8F-formatted-text-in-a-line) ·
 [Repeat rows and blocks](#-repeat-rows-and-blocks) ·
 [Write a document](#-write-a-document) ·
@@ -57,6 +59,22 @@ go get github.com/gtcesar/lauda
 | `github.com/gtcesar/lauda` | common interfaces, options, measures and errors |
 | `github.com/gtcesar/lauda/docx` | Word documents |
 | `github.com/gtcesar/lauda/odt` | OpenDocument text |
+
+## 💾 Open and save
+
+Each format has the same four ways in, and each document two ways out:
+
+| | |
+|---|---|
+| `docx.New()` | an empty document |
+| `docx.Open(path)` | from a file |
+| `docx.OpenBytes(data)` | from memory |
+| `docx.OpenReader(r, size)` | from any `io.ReaderAt`, such as an uploaded file |
+| `doc.SaveFile(path)` | to a file |
+| `doc.Save(w)` | to any `io.Writer`, such as an HTTP response |
+
+The `odt` package is the same. The [wiki](https://github.com/gtcesar/lauda/wiki) documents
+every method, and shows how to serve a document over HTTP.
 
 ## 🔤 Fill a template
 
@@ -225,7 +243,10 @@ return doc.SaveFile("report.docx")
 `lauda.Editor` is the interface both formats satisfy:
 
 ```go
-func write(doc lauda.Editor) error { /* works for .docx and .odt */ }
+func write(doc lauda.Editor) error {
+	// ... works for .docx and .odt
+	return doc.Err()
+}
 ```
 
 Only Lauda implements its interfaces, so they can gain methods in new versions. For a test
