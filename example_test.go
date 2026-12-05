@@ -185,3 +185,37 @@ func ExampleContainer_blocks() {
 	// 0 Approved.
 	// row with 1 cell
 }
+
+func ExampleBlock() {
+	doc, err := docx.New()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body, err := doc.Body()
+	if err != nil {
+		log.Fatal(err)
+	}
+	body.AddText("Draft")
+	body.AddText("Supplier: Acme")
+
+	blocks := body.Blocks()
+	if err := blocks[0].Remove(); err != nil {
+		log.Fatal(err)
+	}
+	supplier := blocks[1].(lauda.Paragraph)
+	if _, err := supplier.Replace("Acme", "Globex"); err != nil {
+		log.Fatal(err)
+	}
+	after, err := supplier.After()
+	if err != nil {
+		log.Fatal(err)
+	}
+	after.AddText("Approved.")
+
+	for _, block := range body.Blocks() {
+		fmt.Println(block.(lauda.Paragraph).Text())
+	}
+	// Output:
+	// Supplier: Globex
+	// Approved.
+}

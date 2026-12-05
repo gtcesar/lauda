@@ -334,8 +334,9 @@ type container struct {
 	parent      *xmltree.Node
 	before      *xmltree.Node // blocks go before this node; nil appends at the end
 	body        bool
-	place       bool          // where a mark was: nothing to list
-	placeholder *xmltree.Node // empty paragraph removed by the first block
+	place       bool             // where a mark was: nothing to list
+	placeholder *xmltree.Node    // empty paragraph removed by the first block
+	anchor      *document.Anchor // beside a block of the document
 }
 
 var _ lauda.Container = (*container)(nil)
@@ -358,6 +359,15 @@ func (c *container) end() *xmltree.Node {
 
 // last is the element a new block would follow.
 func (c *container) last() *xmltree.Node {
+	if c.anchor != nil {
+		switch {
+		case c.anchor.Node.Parent() == nil:
+			return nil
+		case c.anchor.After:
+			return c.anchor.Node
+		}
+		return previousElement(c.anchor.Node)
+	}
 	end := c.end()
 	var found *xmltree.Node
 	for _, child := range c.parent.Children() {
@@ -372,9 +382,17 @@ func (c *container) last() *xmltree.Node {
 }
 
 func (c *container) add(block *xmltree.Node) {
+	c.doc.core.Writing(c.parent)
+	// A paragraph found by Blocks may have been written in since.
 	if c.placeholder != nil {
-		c.placeholder.Remove()
+		if len(c.placeholder.Children()) == 0 {
+			c.placeholder.Remove()
+		}
 		c.placeholder = nil
+	}
+	if c.anchor != nil {
+		c.insert(block)
+		return
 	}
 	// The first block of a new section takes the place of the empty paragraph
 	// that was holding its page break.
@@ -432,6 +450,7 @@ func (p *paragraph) target(s lauda.TextStyle) *xmltree.Node {
 
 // AddText appends a run of text to the paragraph.
 func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	content := xmltree.NewText("")
 	p.target(document.First(style)).Append(content)
 	// The same code that fills marks writes line breaks, tabs and spaces.
@@ -451,6 +470,7 @@ func (p *paragraph) AddPageCount(style ...lauda.TextStyle) lauda.Paragraph {
 }
 
 func (p *paragraph) field(field *xmltree.Node, s lauda.TextStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	field.Append(xmltree.NewText("1")) // replaced by the editor
 	p.target(s).Append(field)
 	p.doc.core.Changed(p.part)

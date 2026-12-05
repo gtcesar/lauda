@@ -65,6 +65,7 @@ func (b *builder) frame(picture document.Picture, size extent) (*xmltree.Node, e
 
 // AddImage appends an image to the line. A problem is reported on Save.
 func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	picture, size, err := p.doc.picture(data, document.First(style))
 	if err == nil {
 		var frame *xmltree.Node

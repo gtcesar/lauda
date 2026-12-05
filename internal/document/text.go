@@ -360,7 +360,30 @@ func (b *Base) Alone(scope *Scope, name string) ([]Mark, error) {
 // mark is cut from the following ones.
 func (b *Base) fill(node *xmltree.Node, values map[string]string) (count int, changed bool) {
 	pieces := b.dialect.Pieces(node)
+	var edits []edit
+	for _, m := range marks(pieces) {
+		value, wanted := values[m.name]
+		if !wanted {
+			continue
+		}
+		edits = append(edits, edit{begin: m.begin, end: m.end, value: value})
+		if !m.duplicate {
+			count++
+		}
+	}
+	b.apply(pieces, edits)
+	return count, len(edits) > 0
+}
 
+// edit replaces a stretch of the joined text of a paragraph.
+type edit struct {
+	begin, end int
+	value      string
+}
+
+// apply makes the edits, given in reading order. Each value goes into the
+// stretch where its edit starts.
+func (b *Base) apply(pieces []Piece, edits []edit) {
 	// Where each piece starts and ends inside the joined text.
 	starts := make([]int, len(pieces)+1)
 	current := make([]string, len(pieces))
@@ -370,28 +393,20 @@ func (b *Base) fill(node *xmltree.Node, values map[string]string) (count int, ch
 	}
 	dirty := make([]bool, len(pieces))
 
-	// From the last mark to the first, so earlier positions stay valid.
-	for _, m := range slices.Backward(marks(pieces)) {
-		value, wanted := values[m.name]
-		if !wanted {
-			continue
-		}
+	// From the last to the first, so earlier positions stay valid.
+	for _, e := range slices.Backward(edits) {
 		first := true
 		for i := range pieces {
-			from, to := max(m.begin, starts[i]), min(m.end, starts[i+1])
+			from, to := max(e.begin, starts[i]), min(e.end, starts[i+1])
 			if from >= to {
 				continue
 			}
 			insert := ""
 			if first {
-				insert, first = value, false
+				insert, first = e.value, false
 			}
 			current[i] = current[i][:from-starts[i]] + insert + current[i][to-starts[i]:]
 			dirty[i] = true
-		}
-		changed = true
-		if !m.duplicate {
-			count++
 		}
 	}
 
@@ -400,7 +415,6 @@ func (b *Base) fill(node *xmltree.Node, values map[string]string) (count int, ch
 			b.dialect.Write(piece.Node, current[i])
 		}
 	}
-	return count, changed
 }
 
 // crossesSeparator: a mark interrupted by a break, tab or field is not a mark.

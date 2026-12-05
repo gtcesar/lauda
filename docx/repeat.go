@@ -158,6 +158,15 @@ var notCopied = map[string]string{
 }
 
 func (repeater) CheckRepeated(nodes []*xmltree.Node) error {
+	if found := uncopiable(nodes); found != "" {
+		return fmt.Errorf("%w: content to be repeated holds %s", lauda.ErrUnsupported, found)
+	}
+	return nil
+}
+
+// uncopiable names what the nodes hold that exists only once, or half of
+// something, or "".
+func uncopiable(nodes []*xmltree.Node) string {
 	found := ""
 	fields := 0
 	bookmarks := map[string]int{} // starts less ends, by id
@@ -193,10 +202,7 @@ func (repeater) CheckRepeated(nodes []*xmltree.Node) error {
 			found = "part of a bookmark"
 		}
 	}
-	if found != "" {
-		return fmt.Errorf("%w: content to be repeated holds %s", lauda.ErrUnsupported, found)
-	}
-	return nil
+	return found
 }
 
 func (repeater) CheckMarker(paragraph *xmltree.Node) error {

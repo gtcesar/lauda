@@ -210,6 +210,7 @@ func (c *container) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Parag
 // AddImage appends a run holding an image. Like the other builder methods, a
 // problem is reported when the document is saved.
 func (p *paragraph) AddImage(data []byte, style ...lauda.ImageStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	picture, size, err := p.doc.picture(data, first(style))
 	if err != nil {
 		p.doc.core.Fail(err)

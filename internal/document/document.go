@@ -33,7 +33,8 @@ type Base struct {
 	err   error    // first problem found while building content
 	hooks []func() // work left for the moment of saving
 
-	checks []func() error // conditions verified at every save
+	checks  []func() error         // conditions verified at every save
+	removed map[*xmltree.Node]bool // content the caller removed
 }
 
 // Configure starts from the defaults and applies each option in order.

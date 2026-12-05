@@ -79,6 +79,7 @@ type row struct {
 
 // AddRow appends a row.
 func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
+	t.doc.core.Writing(t.node)
 	if t.existing {
 		t.doc.core.Fail(fmt.Errorf("%w: new row in a table of the document", lauda.ErrUnsupported))
 		// A table that is nowhere takes the calls that follow.
@@ -156,6 +157,7 @@ func (r *row) cell(width lauda.Length, columns int, merge string, s lauda.CellSt
 
 // AddCell appends a cell to the row.
 func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
+	r.doc.core.Writing(r.node)
 	if r.existing {
 		r.doc.core.Fail(fmt.Errorf("%w: new cell in a row of the document", lauda.ErrUnsupported))
 		return &container{builder: r.builder, parent: r.el("tc"), cell: true}

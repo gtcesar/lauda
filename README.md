@@ -28,7 +28,8 @@ Fill templates, write reports, review documents — one API, two formats.
 [Formatted text in a line](#%EF%B8%8F-formatted-text-in-a-line) ·
 [Repeat rows and blocks](#-repeat-rows-and-blocks) ·
 [Write a document](#-write-a-document) ·
-[Walk through a document](#-walk-through-a-document) · [Images](#%EF%B8%8F-images) ·
+[Walk through a document](#-walk-through-a-document) ·
+[Change a document](#%EF%B8%8F-change-a-document) · [Images](#%EF%B8%8F-images) ·
 [Pages](#-pages-headers-and-footers) · [Styles and lists](#-styles-and-lists) ·
 [Links, notes, contents](#-links-notes-and-table-of-contents) ·
 [Review and forms](#-review-and-forms) · [Errors](#%EF%B8%8F-errors) ·
@@ -261,8 +262,6 @@ for _, block := range body.Blocks() {
   contents are left out.
 - A cell merged to the right or downwards is listed once.
 - Walking changes nothing in the file.
-- **Not yet**: removing and inserting content, and new rows or cells in a table of the
-  document. Adding one is reported by `Save` with `ErrUnsupported`.
 
 The properties of the document, what editors show about it:
 
@@ -272,6 +271,54 @@ err = doc.SetProperties(lauda.Properties{Title: "Inspection 042", Author: "Acme 
 ```
 
 An empty field keeps what the document has.
+
+## ✂️ Change a document
+
+What walking finds can also be removed, written beside and changed:
+
+```go
+for _, block := range body.Blocks() {
+	p, ok := block.(lauda.Paragraph)
+	if !ok {
+		continue
+	}
+	switch p.Text() {
+	case "Draft":
+		err = p.Remove()
+	case "Annex":
+		var after lauda.Container
+		if after, err = p.After(); err == nil {
+			after.AddText("Added right below the title.") // any Add method works
+		}
+	default:
+		_, err = p.Replace("Acme", "Globex") // keeps bold, colour, font...
+	}
+}
+```
+
+| Method | Of | What it does |
+|---|---|---|
+| `Remove()` | paragraph, table | takes it out |
+| `Before()`, `After()` | paragraph, table | a `Container` that writes at that place, in order |
+| `Replace(old, new)` | paragraph | changes text, keeping the formatting of where each match starts |
+| `SetText(text, style)` | paragraph | new content, with the formatting of the old one |
+| `SetStyle(style)` | paragraph | style, alignment, spacing, indent |
+
+- **Nothing is lost without a word.** `Remove` and `SetText` return `ErrUnsupported`, and
+  change nothing, when the block holds a picture, a note, a comment, a tracked change, a
+  page break typed in the text or half of a field or bookmark. `Remove` also refuses the
+  end of a section; `SetText`, content controls.
+- A "page break before" stays: removing that paragraph leaves an empty one holding it.
+- `SetText` drops the links and fields of the old text and keeps the bookmarks.
+- `SetStyle` only changes what you set; it cannot turn something off.
+- `Replace` does not reach across a line break, a tab or a field; in `.odt`, nor across
+  several spaces in a row.
+- A reference to removed content is dead: methods return `ErrInvalidReference`, and adding
+  to it makes `Save` return the same.
+- Word takes two tables with nothing between them for one, so in `.docx` an empty paragraph
+  is put or kept there.
+- **Not yet**: removing a row, and new rows or cells in a table of the document. Adding one
+  is reported by `Save` with `ErrUnsupported`.
 
 ## 🖼️ Images
 
@@ -437,6 +484,7 @@ The code is the same; a few results are not, because the formats work differentl
 | Rejecting a change of formatting | supported, except of numbering and merged cells | `ErrUnsupported` |
 | Content controls | `Controls`, `SetControl` | — |
 | `SetBlock` and block marks inside a list item | supported | `ErrUnsupported` |
+| A table added beside a list item | goes between the items | `Save` returns `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
 
 ## 🔧 How it works
@@ -474,7 +522,8 @@ enough for systems that produce reports, proposals, contracts and forms.
   and blocks;
 - create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
   links, bookmarks, notes and tables of contents;
-- walk through paragraphs and tables, and read and set the document properties;
+- walk through paragraphs and tables, remove, insert and change them, and read and set the
+  document properties;
 - add and read comments, accept or reject tracked changes;
 - fill content controls (`.docx`).
 
@@ -489,8 +538,8 @@ What is planned before 1.0, roughly in this order. The list may change.
 - [ ] **Microsoft Word**: finish the check and fix what it shows
 - [ ] **Templates**: a merged cell that grows with a repeated list (repeating rows and
   blocks, merged rows included, and formatted text in the middle of a line are done)
-- [ ] **Editing**: change, insert and delete paragraphs and table rows of an existing
-  document (walking through it and its properties are done)
+- [ ] **Editing**: remove rows and add them to a table of an existing document (walking
+  through it, changing its paragraphs and tables and its properties are done)
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,
   table styles, custom numbering, columns, watermarks
 - [ ] **Objects**: floating images, text boxes, shapes, charts, equations

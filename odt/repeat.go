@@ -124,8 +124,6 @@ func (repeater) RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err erro
 }
 
 func (r repeater) CheckRepeated(nodes []*xmltree.Node) error {
-	found := ""
-	marks := map[string]int{} // starts less ends, by kind and name
 	var b *builder
 	if len(nodes) > 0 {
 		var err error
@@ -133,6 +131,40 @@ func (r repeater) CheckRepeated(nodes []*xmltree.Node) error {
 			return err
 		}
 	}
+	if found := b.uncopiable(nodes); found != "" {
+		return fmt.Errorf("%w: content to be repeated holds %s", lauda.ErrUnsupported, found)
+	}
+	return nil
+}
+
+// halves names a bookmark that starts or ends outside the nodes, or "".
+func halves(nodes []*xmltree.Node) string {
+	marks := map[string]int{} // starts less ends, by kind and name
+	for _, root := range nodes {
+		root.Walk(func(node *xmltree.Node) bool {
+			switch name := textName(node); name {
+			case "bookmark-start", "reference-mark-start":
+				value, _ := node.Attr(node.Name().Prefix + ":name")
+				marks[strings.TrimSuffix(name, "-start")+value]++
+			case "bookmark-end", "reference-mark-end":
+				value, _ := node.Attr(node.Name().Prefix + ":name")
+				marks[strings.TrimSuffix(name, "-end")+value]--
+			}
+			return true
+		})
+	}
+	for _, balance := range marks {
+		if balance != 0 {
+			return "part of a bookmark"
+		}
+	}
+	return ""
+}
+
+// uncopiable names what the nodes hold that exists only once, or half of
+// something, or "".
+func (b *builder) uncopiable(nodes []*xmltree.Node) string {
+	found := ""
 	for _, root := range nodes {
 		root.Walk(func(node *xmltree.Node) bool {
 			name, office := textName(node), officeElement(node)
@@ -143,27 +175,16 @@ func (r repeater) CheckRepeated(nodes []*xmltree.Node) error {
 				found = "a comment"
 			case name == "change" || name == "change-start" || name == "change-end":
 				found = "a tracked change"
-			case name == "bookmark-start" || name == "reference-mark-start":
-				value, _ := node.Attr("text:name")
-				marks[strings.TrimSuffix(name, "-start")+value]++
-			case name == "bookmark-end" || name == "reference-mark-end":
-				value, _ := node.Attr("text:name")
-				marks[strings.TrimSuffix(name, "-end")+value]--
 			case (name == "p" || name == "h") && b.breakOf(node) != "":
 				found = "the start of a new page style"
 			}
 			return true
 		})
 	}
-	for _, balance := range marks {
-		if balance != 0 {
-			found = "part of a bookmark"
-		}
+	if half := halves(nodes); half != "" {
+		found = half
 	}
-	if found != "" {
-		return fmt.Errorf("%w: content to be repeated holds %s", lauda.ErrUnsupported, found)
-	}
-	return nil
+	return found
 }
 
 func (repeater) CheckMarker(paragraph *xmltree.Node) error {

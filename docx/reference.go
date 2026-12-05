@@ -38,6 +38,7 @@ func (d *Document) ensureStyle(style lauda.NamedStyle) (string, error) {
 // AddLink appends a clickable run. Without a style of its own the text gets the
 // "Hyperlink" style of the document.
 func (p *paragraph) AddLink(target, text string, style ...lauda.TextStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	anchor, address, err := document.Link(target)
 	if err != nil {
 		p.doc.core.Fail(err)
@@ -130,6 +131,7 @@ func (b *builder) bookmark(name string) (start, end *xmltree.Node, err error) {
 
 // AddBookmark marks the current end of the paragraph.
 func (p *paragraph) AddBookmark(name string) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	err := document.CheckBookmark(name)
 	if err == nil && p.doc.bookmarks == nil {
 		err = p.doc.readBookmarks()
@@ -222,6 +224,7 @@ func (d *Document) noteStyles(kind string) (text, reference string, err error) {
 
 // note writes the number in the paragraph and the note in its own part.
 func (p *paragraph) note(kind, contentType string) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	// Returned on failure, so that chained calls still work.
 	detached := &paragraph{builder: p.builder, node: p.el("p")}
 	d := p.doc

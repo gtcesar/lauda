@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Change what a document already has: `Block` has `Remove`, `Before` and `After`;
+  `Paragraph` has `Replace`, `SetText` and `SetStyle`. `.docx` and `.odt`.
+
+### Fixed
+
+- A cell obtained from `Row.Cells` no longer drops its empty paragraph if something was
+  written in it before the first block was added to the cell.
+
 ## 0.15.0 — 2026-12-05
 
 ### Added

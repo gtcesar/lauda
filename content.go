@@ -129,6 +129,17 @@ type ImageStyle struct {
 // to tell them apart.
 type Block interface {
 	Sealed(seal.Token) // only lauda implements this interface
+	// Remove takes the block out of the document. It returns ErrUnsupported,
+	// changing nothing, if the block holds something that would be lost with
+	// it: a picture, a note, a comment, a tracked change, a page break typed in
+	// the text, the end of a section or half of a field or bookmark.
+	Remove() error
+	// Before returns a Container that writes right before the block. It lists
+	// nothing with Blocks.
+	Before() (Container, error)
+	// After is like Before, right after the block. What is added one call after
+	// the other keeps that order.
+	After() (Container, error)
 }
 
 // Container is anything that holds blocks: the body or a table cell. Each
@@ -161,7 +172,7 @@ type Container interface {
 
 // Paragraph receives runs of text, each with its own formatting.
 type Paragraph interface {
-	Sealed(seal.Token) // only lauda implements this interface
+	Block
 	// AddText appends a run. It returns the paragraph, so calls can be chained.
 	AddText(text string, style ...TextStyle) Paragraph
 	// AddImage appends an image in the line, like a large character.
@@ -193,11 +204,23 @@ type Paragraph interface {
 	Style() string
 	// HeadingLevel returns 1 to 9 for a heading and 0 for anything else.
 	HeadingLevel() int
+	// Replace changes every occurrence of old, keeping the formatting of the
+	// place where each one starts, and returns how many were changed. A match
+	// cannot cross a line break, a tab or a field.
+	Replace(old, new string) (int, error)
+	// SetText puts text in the place of everything the paragraph holds. The
+	// new text takes the formatting of the old one, with style added. Links and
+	// fields go with the old text; what Remove would refuse is refused too,
+	// except the end of a section, and content controls are refused as well.
+	SetText(text string, style ...TextStyle) error
+	// SetStyle changes the formatting of the paragraph. Fields left at their
+	// zero value keep what the paragraph has.
+	SetStyle(style ParagraphStyle) error
 }
 
 // Table is built row by row.
 type Table interface {
-	Sealed(seal.Token) // only lauda implements this interface
+	Block
 	// AddRow works on a table being built. A table obtained from Blocks does
 	// not take new rows yet: Save returns ErrUnsupported.
 	AddRow(style ...RowStyle) Row

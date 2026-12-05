@@ -43,6 +43,9 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 	if l.name == "" {
 		l.newStyle()
 	}
+	if c.doc.core.Stale(l.root) {
+		l.root = nil // removed: counting starts again
+	}
 	// Something else was added after the list: open another one that goes on
 	// counting.
 	var opened *xmltree.Node

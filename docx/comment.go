@@ -19,6 +19,7 @@ const commentsType = "application/vnd.openxmlformats-officedocument.wordprocessi
 
 // AddComment comments on what the paragraph holds so far.
 func (p *paragraph) AddComment(author string) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	// Returned on failure, so that chained calls still work.
 	detached := &paragraph{builder: p.builder, node: p.el("p")}
 	d := p.doc

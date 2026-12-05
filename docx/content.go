@@ -93,19 +93,28 @@ var alignments = map[lauda.Align]string{
 type container struct {
 	*builder
 	parent      *xmltree.Node
-	before      *xmltree.Node // blocks go before this node; nil appends at the end
-	body        bool          // the body: blocks go before the last section
-	place       bool          // where a mark was: nothing to list
-	cell        bool          // cells, headers and footers end with a paragraph
-	placeholder *xmltree.Node // the empty paragraph a cell must not be without
+	before      *xmltree.Node    // blocks go before this node; nil appends at the end
+	body        bool             // the body: blocks go before the last section
+	place       bool             // where a mark was: nothing to list
+	cell        bool             // cells, headers and footers end with a paragraph
+	placeholder *xmltree.Node    // the empty paragraph a cell must not be without
+	anchor      *document.Anchor // beside a block of the document
 }
 
 var _ lauda.Container = (*container)(nil)
 
 func (c *container) add(block *xmltree.Node) {
+	c.doc.core.Writing(c.parent)
+	// A paragraph found by Blocks may have been written in since.
 	if c.placeholder != nil {
-		c.placeholder.Remove()
+		if len(c.placeholder.Children()) == 0 {
+			c.placeholder.Remove()
+		}
 		c.placeholder = nil
+	}
+	if c.anchor != nil {
+		c.insert(block)
+		return
 	}
 	// Looked up every time: a new section changes which element is the last.
 	if c.body {
@@ -232,6 +241,7 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 
 // AddText appends a run of text to the paragraph.
 func (p *paragraph) AddText(text string, style ...lauda.TextStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	run := p.run(first(style))
 	t := p.el("t")
 	content := xmltree.NewText("")
@@ -257,6 +267,7 @@ func (p *paragraph) AddPageCount(style ...lauda.TextStyle) lauda.Paragraph {
 // field writes an instruction the editor calculates. Word keeps it in a series
 // of runs: begin, instruction, separator, last result and end.
 func (p *paragraph) field(instruction string, s lauda.TextStyle) lauda.Paragraph {
+	p.doc.core.Writing(p.node)
 	add := func(child *xmltree.Node) {
 		run := p.run(s)
 		run.Append(child)

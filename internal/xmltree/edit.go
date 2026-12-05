@@ -53,6 +53,15 @@ func (n *Node) ReplaceWith(nodes ...*Node) {
 	n.Remove()
 }
 
+// Rename changes the name of an element, keeping attributes and children.
+func (n *Node) Rename(name string) {
+	if n.kind != ElementKind {
+		return
+	}
+	n.name = ParseName(name)
+	n.rawStart, n.rawEnd, n.selfClosing = nil, nil, false
+}
+
 // Remove takes the node out of its parent. Its children go with it.
 func (n *Node) Remove() {
 	if n.parent == nil {
