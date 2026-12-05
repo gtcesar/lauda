@@ -19,6 +19,9 @@ type Document struct {
 
 	media     map[[32]byte]string // images added so far, by their checksum
 	drawingID int                 // last id used by a drawing; 0 before looking
+
+	bookmarks  map[string]bool // names of the bookmarks; nil before looking
+	bookmarkID int             // last id used by a bookmark
 }
 
 // This line makes the compiler check that Document satisfies lauda.Document.

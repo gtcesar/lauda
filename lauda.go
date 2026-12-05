@@ -4,7 +4,8 @@
 //
 // Documents can be opened, saved without losing content, read as text and
 // filled from template marks written as ${name}. Paragraphs, tables, images,
-// styles, lists, headers and footers can be created through Editor.
+// styles, lists, headers, footers, links, notes and tables of contents can be
+// created through Editor.
 package lauda
 
 import (

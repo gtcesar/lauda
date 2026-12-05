@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+- `AddLink` for addresses and bookmarks, `AddBookmark`, `AddFootnote` and `AddEndnote`.
+- `AddTOC`: table of contents written on save, with one linked entry per heading.
+- `TOCStyle` and `ErrInvalidReference`.
+- Changed: `Text` of a `.docx` no longer counts the separator lines of notes.
+
 ## 0.7.0 (unreleased)
 
 - `.odt` creates everything `.docx` does: text, tables, images, `SetBlock`, `SetImage`,

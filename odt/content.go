@@ -155,7 +155,7 @@ func (b *builder) auto(family, parent string, properties []*xmltree.Node, attrs 
 		style.SetAttr(attrs[i], attrs[i+1])
 	}
 	for _, p := range properties {
-		if p != nil && len(p.Attrs()) > 0 {
+		if p != nil && len(p.Attrs())+len(p.Children()) > 0 {
 			style.Append(p)
 		}
 	}

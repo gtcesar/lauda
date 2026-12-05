@@ -24,6 +24,7 @@ type Document struct {
 	pending   *xmltree.Node           // empty paragraph that starts a new section
 	inherited map[string]bool         // headers copied from the previous section
 	distances map[string]lauda.Length // header distances asked before the header
+	bookmarks map[string]bool         // names of the bookmarks; nil before looking
 }
 
 // This line makes the compiler check that Document satisfies lauda.Document.

@@ -107,7 +107,7 @@ func (c *container) add(block *xmltree.Node) {
 		c.parent.Append(block)
 	}
 	// A cell has to end with a paragraph, so one follows a nested table.
-	if c.cell && block.Name().Local == "tbl" {
+	if c.cell && block.Name().Local != "p" {
 		c.placeholder = c.el("p")
 		c.parent.Append(c.placeholder)
 	}

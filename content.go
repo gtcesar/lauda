@@ -135,6 +135,9 @@ type Container interface {
 	AddList(style ...ListStyle) List
 	// AddTable appends a table.
 	AddTable(style ...TableStyle) Table
+	// AddTOC appends a table of contents. The entries are the headings of the
+	// body, collected when the document is saved, so they may be added later.
+	AddTOC(style ...TOCStyle)
 }
 
 // Paragraph receives runs of text, each with its own formatting.
@@ -148,6 +151,18 @@ type Paragraph interface {
 	AddPageNumber(style ...TextStyle) Paragraph
 	// AddPageCount appends the total number of pages.
 	AddPageCount(style ...TextStyle) Paragraph
+	// AddLink appends text that opens target when clicked: a web or e-mail
+	// address, or "#name" to go to a bookmark of the document.
+	AddLink(target, text string, style ...TextStyle) Paragraph
+	// AddBookmark names this place so links can point to it. The name starts
+	// with a letter and has letters, digits and "_", up to 40 characters.
+	AddBookmark(name string) Paragraph
+	// AddFootnote puts a note number here and returns the paragraph of the
+	// note, at the foot of the page, where its text is added. Notes are only
+	// accepted in the body.
+	AddFootnote() Paragraph
+	// AddEndnote is like AddFootnote, with the note at the end of the document.
+	AddEndnote() Paragraph
 }
 
 // Table is built row by row.

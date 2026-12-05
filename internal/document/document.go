@@ -24,7 +24,8 @@ type Base struct {
 	// when its bytes are needed, so many edits cost a single serialisation.
 	trees map[string]*xmltree.Document
 	dirty map[string]bool
-	err   error // first problem found while building content
+	err   error    // first problem found while building content
+	hooks []func() // work left for the moment of saving
 }
 
 // ReadFile loads a file, refusing it before reading if it is over the limit.
@@ -88,8 +89,18 @@ func (b *Base) Fail(err error) {
 	}
 }
 
+// BeforeSave registers work that depends on the whole content, such as the
+// entries of a table of contents. It runs before every save, so doing it twice
+// must give the same result.
+func (b *Base) BeforeSave(work func()) { b.hooks = append(b.hooks, work) }
+
 // flush writes the changed trees back into the package.
 func (b *Base) flush() error {
+	if b.err == nil {
+		for _, work := range b.hooks {
+			work()
+		}
+	}
 	if b.err != nil {
 		return b.err
 	}

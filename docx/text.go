@@ -60,9 +60,14 @@ func (d dialect) Stories() ([]string, error) {
 
 func (dialect) IsParagraph(node *xmltree.Node) bool { return word(node) == "p" }
 
-// Deleted and moved away text of tracked changes is not part of the document.
+// Deleted and moved away text of tracked changes is not part of the document,
+// and neither are the special notes that only draw the line above the notes.
 func (dialect) Skip(node *xmltree.Node) bool {
 	name := word(node)
+	if name == "footnote" || name == "endnote" {
+		kind := attribute(node, "type")
+		return kind != "" && kind != "normal"
+	}
 	return name == "del" || name == "moveFrom"
 }
 

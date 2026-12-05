@@ -1,5 +1,6 @@
 // Builds a .docx or an .odt from scratch with a header and footer, named styles, formatted
-// text, tables, lists, images and a second section in landscape.
+// text, tables, lists, images, a table of contents, links, a footnote and a second
+// section in landscape.
 //
 // The same code writes both formats; only the first line differs.
 //
@@ -79,6 +80,10 @@ func main() {
 		AddText("Empresa Fictícia Ltda.", lauda.TextStyle{Bold: true}).
 		AddText(" (dados inventados)", lauda.TextStyle{Italic: true, Color: "757575"})
 
+	// The headings are collected on save, so the table of contents comes first.
+	body.AddTOC(lauda.TOCStyle{Title: "Sumário"})
+	body.AddHeading(2, "Itens inspecionados")
+
 	table := body.AddTable(lauda.TableStyle{Width: lauda.Cm(17), Align: lauda.AlignCenter, Borders: true})
 	title := lauda.CellStyle{Background: "BBDEFB", VAlign: lauda.VAlignMiddle}
 	bold := lauda.TextStyle{Bold: true}
@@ -91,7 +96,9 @@ func main() {
 	// "Oficina" covers two rows, so the second row has only two cells.
 	first := table.AddRow()
 	first.AddCell(lauda.Cm(5), lauda.CellStyle{RowSpan: 2, VAlign: lauda.VAlignMiddle}).AddText("Oficina")
-	first.AddCell(lauda.Cm(8)).AddText("Talha elétrica")
+	// A footnote appears at the foot of the page of its number.
+	first.AddCell(lauda.Cm(8)).AddText("Talha elétrica").
+		AddFootnote().AddText("Equipamento fictício, criado para o exemplo.")
 	first.AddCell(lauda.Cm(4)).AddText("Aprovado")
 	second := table.AddRow()
 	second.AddCell(lauda.Cm(8)).AddText("Olhal giratório")
@@ -115,7 +122,8 @@ func main() {
 		log.Fatal(err)
 	}
 
-	body.AddHeading(2, "Recomendações")
+	// A bookmark gives links somewhere to go.
+	body.AddHeading(2, "Recomendações").AddBookmark("recomendacoes")
 	steps := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
 	steps.AddItem().AddText("Substituir o olhal giratório.")
 	steps.AddItem(1).AddText("Usar peça do mesmo fabricante.")
@@ -146,7 +154,10 @@ func main() {
 	if _, err := doc.AddSection(lauda.PageStyle{Orientation: lauda.Landscape}); err != nil {
 		log.Fatal(err)
 	}
-	body.AddText("Anexo em paisagem", bold)
+	body.AddHeading(2, "Anexo em paisagem")
+	body.AddParagraph().
+		AddText("Voltar às ").AddLink("#recomendacoes", "recomendações").
+		AddText(" ou abrir o ").AddLink("https://example.com", "manual").AddText(".")
 
 	if err := doc.SaveFile(os.Args[1]); err != nil {
 		log.Fatal(err)

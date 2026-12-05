@@ -114,6 +114,12 @@ func (b *Base) Text() (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
+// Line returns the text of a paragraph on a single line.
+func (b *Base) Line(paragraph *xmltree.Node) string {
+	text := strings.ReplaceAll(join(b.dialect.Pieces(paragraph)), Barrier, "")
+	return strings.Join(strings.Fields(text), " ")
+}
+
 // mark is a ${name} found in a paragraph.
 type mark struct {
 	name       string

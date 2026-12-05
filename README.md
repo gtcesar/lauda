@@ -200,6 +200,31 @@ steps.AddItem(1).AddText("Use the same manufacturer.")
 - Each `AddList` counts on its own; levels go from 0 to 8.
 - Formatting given directly (`Bold: true`) can turn something on, not off a style.
 
+## 🔗 Links, notes and table of contents
+
+```go
+body.AddTOC(lauda.TOCStyle{Title: "Contents", MaxLevel: 2})
+
+body.AddHeading(1, "Findings").AddBookmark("findings")
+body.AddParagraph().
+	AddText("See ").
+	AddLink("https://example.com", "the manual").
+	AddText(" or go back to ").
+	AddLink("#findings", "the findings")
+
+p := body.AddText("Load measured")
+p.AddFootnote().AddText("Fictitious test.")
+p.AddEndnote().AddText("Shown at the end of the document.")
+```
+
+- The table of contents lists the headings of the body and is written when the document
+  is saved, so it may come before them. Each entry is a link.
+- Page numbers of the entries: LibreOffice shows them in `.odt`. In `.docx` they stay
+  empty until the editor updates the table (in Word, select it and press F9).
+- Bookmark names start with a letter and have letters, digits and `_`, up to 40.
+- `AddFootnote` and `AddEndnote` return the paragraph of the note. Notes are accepted
+  only in the body, not in headers, footers or other notes.
+
 ## ↔️ Where the formats differ
 
 The code is the same; a few results are not, because the formats work differently.
@@ -209,6 +234,7 @@ The code is the same; a few results are not, because the formats work differentl
 | Header of a new section | shared with the previous one until it gets its own | copied; later changes do not follow |
 | First and even pages | show only what you put in them | set both header and footer to be sure of the result |
 | `FirstNumber` in the first section | any time | after the section has a paragraph or table |
+| Page numbers in a table of contents | empty until the editor updates it | shown by LibreOffice |
 | `SetBlock` for a mark inside a list item | supported | `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |
 
@@ -231,7 +257,7 @@ The code is the same; a few results are not, because the formats work differentl
 | 0.5 | pages, headers, footers, page numbers | ✅ |
 | 0.6 | named styles and lists | ✅ |
 | 0.7 | `.odt` parity for document creation | ✅ |
-| 0.8 | links, bookmarks, notes, table of contents | |
+| 0.8 | links, bookmarks, notes, table of contents | ✅ |
 | 0.9 | comments, tracked changes, content controls | |
 | 1.0 | stable API | |
 

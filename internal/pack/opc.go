@@ -146,13 +146,22 @@ func sibling(parent *xmltree.Node, local string) *xmltree.Node {
 // AddRelationship links source to a target inside the package and returns the
 // id of the link. A link that already exists is reused.
 func (p *Package) AddRelationship(source, kind, target string) (string, error) {
+	return p.relate(source, kind, target, false)
+}
+
+// AddExternalRelationship links source to an address outside the package.
+func (p *Package) AddExternalRelationship(source, kind, address string) (string, error) {
+	return p.relate(source, kind, address, true)
+}
+
+func (p *Package) relate(source, kind, target string, external bool) (string, error) {
 	existing, err := p.Relationships(source)
 	if err != nil {
 		return "", err
 	}
 	used := map[string]bool{}
 	for _, r := range existing {
-		if r.Type == kind && r.Target == target && !r.External {
+		if r.Type == kind && r.Target == target && r.External == external {
 			return r.ID, nil
 		}
 		used[r.ID] = true
@@ -176,6 +185,9 @@ func (p *Package) AddRelationship(source, kind, target string) (string, error) {
 		node.SetAttr("Id", id)
 		node.SetAttr("Type", kind)
 		node.SetAttr("Target", target)
+		if external {
+			node.SetAttr("TargetMode", "External")
+		}
 	})
 }
 

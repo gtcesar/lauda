@@ -6,6 +6,7 @@ package docx
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/gtcesar/lauda"
@@ -149,7 +150,7 @@ func (d *Document) newPart(name, contentType, content string) (string, error) {
 	}
 	folder := path.Dir(d.mainPart)
 	part := ""
-	once := contentType == settingsType || contentType == stylesType || contentType == numberingType
+	once := slices.Contains([]string{settingsType, stylesType, numberingType, footnotesType, endnotesType}, contentType)
 	if once && !used[strings.ToLower(path.Join(folder, name+".xml"))] {
 		part = path.Join(folder, name+".xml")
 	}
