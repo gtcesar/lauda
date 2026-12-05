@@ -8,7 +8,7 @@ Fill templates, write reports, review documents — one API, two formats.
 ![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-0.x%20%C2%B7%20not%201.0%20yet-orange)
+![Status](https://img.shields.io/badge/status-1.0%20%C2%B7%20stable%20API-brightgreen)
 
 <br>
 
@@ -674,49 +674,49 @@ lauda            interfaces, options, measures, errors
 
 ## 🚦 Status
 
-> **Lauda has not reached 1.0.** It is built step by step, with no deadline. Each step gets a
-> `0.x` version tag that you can already use; **1.0 will be the first full release**. Until
-> then a new version may change the API. The [changelog](CHANGELOG.md) tells what changed.
+**Lauda 1.0** creates and edits Word and OpenDocument text files in Go, enough for systems
+that produce reports, proposals, contracts and forms. The [changelog](CHANGELOG.md) tells
+what each version changed.
 
-**The goal** is a complete library to create and edit Word and OpenDocument text files in Go,
-enough for systems that produce reports, proposals, contracts and forms.
-
-**Works today**, in `.docx` and `.odt`:
+**It does**, in `.docx` and `.odt`:
 
 - open and save without losing content, read the text;
 - fill templates with plain or formatted text, pictures and whole blocks, repeating rows
-  and blocks;
-- create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
-  links, bookmarks, notes and tables of contents;
+  and blocks, with the delimiters you choose;
+- create paragraphs, headings, tables, lists with their own numbering, styles, inline and
+  floating images, watermarks, pages with columns and borders, headers, footers, links,
+  bookmarks, notes and tables of contents;
 - walk through paragraphs and tables, remove, insert and change them, remove and append
   table rows, and read and set the document properties;
 - add and read comments, accept or reject tracked changes;
 - fill content controls (`.docx`).
 
-The results are checked with LibreOffice and against the official schemas of both formats.
-Sample files of these features open in Microsoft Word for the web; checking each result
-there, and in the desktop Word, is still to be done.
+What only one format can do is listed in [Where the formats differ](#%EF%B8%8F-where-the-formats-differ).
+
+**How it is checked:** automated tests, the official schemas of both formats and
+LibreOffice. Sample files of this version open in Microsoft Word without errors or repairs;
+not every feature has been compared there by eye. If Word shows something differently from
+what you asked, please open an issue.
+
+**Compatibility:** code written for 1.0 keeps working in every 1.x. New versions may add
+functions, struct fields and interface methods (the interfaces cannot be implemented
+outside the library), so fill structs by field name. Fixes may change the XML written.
 
 ## 🗺️ Roadmap
 
-What is planned before 1.0, roughly in this order. The list may change.
+Ideas for later 1.x versions, with no order or date:
 
-- [ ] **Microsoft Word**: finish the check and fix what it shows
-- [ ] **Templates**: a merged cell that grows with a repeated list (repeating rows and
-  blocks, merged rows included, and formatted text in the middle of a line are done)
+- [ ] **Templates**: a merged cell that grows with a repeated list
 - [ ] **Editing**: insert a row between others, insert and remove columns, read and change
-  the formatting of each stretch of text (walking through a document, changing its
-  paragraphs, tables and rows, and its properties are done)
-- [ ] **Formatting**: table styles, custom numbering, columns, watermarks (text formats,
-  paragraph indents, line spacing, tab stops, borders and background, and the borders and
-  margins of cells are done)
-- [ ] **Objects**: floating images, text boxes, shapes, charts, equations
-- [ ] **Forms and review**: check boxes and picture controls, creating controls, recording
-  tracked changes, replies to comments, document protection
-- [ ] **Stable API**: use it in real systems, then promise to keep it
+  the formatting of each stretch of text
+- [ ] **Styles**: define table styles (an existing one of a `.docx` can already be used)
+- [ ] **Forms**: check boxes and picture controls, creating controls, date fields
+- [ ] **Import**: HTML
+- [ ] **Drawing**: text boxes, shapes, charts, equations
+- [ ] **Review**: record tracked changes, reply to comments, protect a document
 
 **Not goals**: exporting to PDF (convert the file with a tool made for that), the old `.doc`
-format and RTF.
+format, RTF, macros and embedded objects.
 
 ## 🧪 Development
 

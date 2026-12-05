@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — 2026-12-05
+
+First stable version: from here on, 1.x versions do not break code written for 1.0.
 
 ### Fixed
 
