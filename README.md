@@ -318,6 +318,13 @@ cells belongs to both: to remove it from a framed table, say `Border{None: true}
 sides of it. Word for the web gives the margins above and below to the cell alone;
 LibreOffice gives them to the whole row.
 
+### Formatting tables and rows
+
+`TableStyle.FixedLayout` keeps the column widths whatever is typed, and `Style` uses a
+table style that a `.docx` already has, such as one of a template (`.odt` has none and
+returns `ErrUnsupported`). `RowStyle{Height: lauda.Cm(1), ExactHeight: true}` keeps a row
+at that height, and `CellStyle.Direction` turns the text of a cell on its side.
+
 ## 🔎 Walk through a document
 
 `Blocks()` lists the paragraphs and tables of the body, a cell, a header or a footer, in
@@ -513,6 +520,16 @@ steps.AddItem().AddText("Replace the swivel eye.")
 steps.AddItem(1).AddText("Use the same maker.") // one level in
 ```
 
+- A list may say how each depth looks: a symbol, or a number with its format and the text
+  around it.
+
+  ```go
+  body.AddList(lauda.ListStyle{Kind: lauda.Numbers, Levels: []lauda.ListLevel{
+  	{Format: lauda.FormatUpperRoman, Pattern: "Chapter %"},
+  	{Format: lauda.FormatDecimal, Parents: true}, // 1.1., 1.2.
+  	{Bullet: "–"},
+  }})
+  ```
 - A style is found by its name or id; `doc.Styles()` lists them.
 - The built in headings are "Heading 1" to "Heading 9" in both formats.
 - `DefineStyle` with the name of an existing style replaces its whole definition. A style
@@ -614,6 +631,8 @@ The code is the same; a few results are not, because the formats work differentl
 | Rejecting a change of formatting | supported, except of numbering and merged cells | `ErrUnsupported` |
 | Content controls | `Controls`, `SetControl` | — |
 | Continuous sections, vertical alignment of pages | supported | `ErrUnsupported` |
+| Table styles of the document (`TableStyle.Style`) | supported | `ErrUnsupported` |
+| Text of a cell from the bottom up | in the format | an extension of LibreOffice: other programs may show it another way |
 | `SetBlock` and block marks inside a list item | supported | `ErrUnsupported` |
 | A table added beside a list item | goes between the items | `Save` returns `ErrUnsupported` |
 | Strict variant of the format | creation not supported | — |

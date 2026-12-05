@@ -14,6 +14,10 @@
 - `WithDelimiters` opens a template whose marks are written another way, such as `{{name}}`.
 - `PageStyle`: `Columns`, `ColumnGap`, `Borders`, `NumberFormat` and, for `.docx`,
   `VAlign` and `Continuous`. A picture added to a page of columns fits one of them.
+- `ListStyle.Levels`: symbol, number format, text around the number, outer numbers and
+  indent of each depth. `ListStyle` can no longer be compared with `==`.
+- `TableStyle.FixedLayout` and, for `.docx`, `TableStyle.Style`; `RowStyle.ExactHeight`;
+  `CellStyle.Direction`.
 - `docx.Document.SetUpdateFields` asks Word to update the fields when opening.
 
 ## 0.21.0 — 2026-12-05

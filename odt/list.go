@@ -13,12 +13,6 @@ import (
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
-// What repeats every three levels.
-var (
-	bulletSymbols = [3]string{"•", "◦", "▪"}
-	numberFormats = [3]string{"1", "a", "i"}
-)
-
 type list struct {
 	seal.Seal
 	container *container
@@ -105,26 +99,38 @@ func lastChild(node *xmltree.Node, name string) *xmltree.Node {
 // newStyle writes the format of the levels of the list.
 func (l *list) newStyle() {
 	c := l.container
-	if l.style.Start < 0 || (l.style.Kind != lauda.Bullets && l.style.Kind != lauda.Numbers) {
-		c.doc.core.Fail(fmt.Errorf("%w: list", lauda.ErrInvalidStyle))
+	asked := l.style
+	if err := document.CheckList(asked); err != nil {
+		c.doc.core.Fail(err)
+		asked = lauda.ListStyle{}
 	}
 	l.name = c.doc.newName("LList")
 	style := c.el("text:list-style", "style:name", l.name)
 	for depth := range 9 {
+		found := document.Level(asked, depth)
 		number := strconv.Itoa(depth + 1)
 		var level *xmltree.Node
-		if l.style.Kind == lauda.Numbers {
+		if found.Bullet == "" {
 			level = c.el("text:list-level-style-number", "text:level", number,
-				"style:num-format", numberFormats[depth%3], "style:num-suffix", ".")
-			if depth == 0 && l.style.Start > 0 {
-				level.SetAttr("text:start-value", strconv.Itoa(l.style.Start))
+				"style:num-format", pageNumberFormats[found.Format])
+			if found.Before != "" {
+				level.SetAttr("style:num-prefix", found.Before)
+			}
+			if found.After != "" {
+				level.SetAttr("style:num-suffix", found.After)
+			}
+			if found.Parents {
+				level.SetAttr("text:display-levels", number)
+			}
+			if found.Start != 1 {
+				level.SetAttr("text:start-value", strconv.Itoa(found.Start))
 			}
 		} else {
-			level = c.el("text:list-level-style-bullet", "text:level", number, "text:bullet-char", bulletSymbols[depth%3])
+			level = c.el("text:list-level-style-bullet", "text:level", number, "text:bullet-char", found.Bullet)
 		}
-		// Half an inch per level, with the symbol hanging a quarter to the left.
+		// The symbol hangs a quarter of an inch to the left of the text.
 		props := c.el("style:list-level-properties", "text:list-level-position-and-space-mode", "label-alignment")
-		indent := centimetres(lauda.Inch(0.5 * float64(depth+1)))
+		indent := centimetres(found.Indent)
 		props.Append(c.el("style:list-level-label-alignment", "text:label-followed-by", "listtab",
 			"text:list-tab-stop-position", indent, "fo:text-indent", "-0.635cm", "fo:margin-left", indent))
 		level.Append(props)

@@ -53,6 +53,13 @@ func everything(t *testing.T, doc lauda.Editor) {
 	paragraph.AddFootnote().AddText("a note")
 	list := body.AddList(lauda.ListStyle{Kind: lauda.Numbers})
 	list.AddItem().AddText("item")
+	levels := body.AddList(outlineList)
+	for depth := range 4 {
+		levels.AddItem(depth).AddText("level")
+	}
+	turned := body.AddTable(lauda.TableStyle{FixedLayout: true}).AddRow(lauda.RowStyle{Height: lauda.Cm(2), ExactHeight: true})
+	turned.AddCell(lauda.Cm(2), lauda.CellStyle{Direction: lauda.TextBottomToTop, VAlign: lauda.VAlignMiddle}).AddText("up")
+	turned.AddCell(lauda.Cm(2), lauda.CellStyle{Direction: lauda.TextTopToBottom}).AddText("down")
 	table := body.AddTable(lauda.TableStyle{Borders: true, Align: lauda.AlignCenter})
 	row := table.AddRow(lauda.RowStyle{Header: true, Height: lauda.Cm(1), NoSplit: true})
 	row.AddCell(lauda.Cm(4), lauda.CellStyle{
@@ -115,8 +122,9 @@ func TestAgainstSchemas(t *testing.T) {
 			regexp.MustCompile(`^word/(document|styles|settings|numbering|footnotes|comments|header\d*|footer\d*)\.xml$`)},
 		"odt": {os.Getenv("LAUDA_ODT_RNG"), "--relaxng", regexp.MustCompile(`^(content|styles|meta)\.xml$`)},
 	}
-	// Attributes that tell older programs what to skip are not in the schemas.
-	ignorable := regexp.MustCompile(` mc:Ignorable="[^"]*"`)
+	// Attributes that tell older programs what to skip are not in the schemas,
+	// nor are the extensions of LibreOffice.
+	ignorable := regexp.MustCompile(` (mc:Ignorable|loext:[a-z-]+)="[^"]*"`)
 	for name, doc := range blankEditors(t) {
 		t.Run(name, func(t *testing.T) {
 			// Built even without the schemas: it must not fail.

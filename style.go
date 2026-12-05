@@ -47,6 +47,25 @@ const (
 type ListStyle struct {
 	Kind  ListKind
 	Start int // first number; zero means 1
+	// Levels changes how each depth looks, from the outermost, up to 9. A depth
+	// that is not here, or is left at zero, follows Kind.
+	Levels []ListLevel
+}
+
+// ListLevel is what comes before the items of one depth of a list: a symbol,
+// given by Bullet, or a number, given by any of Format, Pattern, Parents and
+// Start.
+type ListLevel struct {
+	Bullet string // one character
+	Format NumberFormat
+	// Pattern is the text around the number, "%" standing for it: "%)" or
+	// "Art. %". It is "%." if empty.
+	Pattern string
+	Parents bool // the numbers of the outer levels come first, as in 1.2.3
+	Start   int  // first number; zero means 1
+	// Indent is where the text of the items starts, from the margin; zero keeps
+	// 1.27 cm for each depth.
+	Indent Length
 }
 
 // List receives items. Each list counts on its own.

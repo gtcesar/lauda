@@ -40,6 +40,9 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 	if err := document.CheckTableStyle(s); err != nil {
 		c.doc.core.Fail(err)
 	}
+	if s.Style != "" {
+		c.doc.core.Fail(fmt.Errorf("%w: table styles in a .odt", lauda.ErrUnsupported))
+	}
 	node := c.el("table:table", "table:name", c.doc.newName("Table"))
 	// "collapsing": two cells that touch share one line, as in a .docx.
 	props := c.el("style:table-properties", "table:border-model", "collapsing")
@@ -135,9 +138,7 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 	}
 	node := t.el("table:table-row")
 	props := t.el("style:table-row-properties")
-	if s.Height > 0 {
-		props.SetAttr("style:min-row-height", centimetres(s.Height))
-	}
+	rowHeight(props, s)
 	if s.NoSplit {
 		props.SetAttr("fo:keep-together", "always")
 	}
@@ -228,6 +229,17 @@ func (r *row) AddCell(width lauda.Length, style ...lauda.CellStyle) lauda.Cell {
 	if value, ok := vertical[s.VAlign]; ok {
 		props.SetAttr("style:vertical-align", value)
 	}
+	if value, ok := directions[s.Direction]; ok {
+		props.SetAttr("style:writing-mode", value)
+	}
+	if s.Direction == lauda.TextBottomToTop {
+		// LibreOffice only knows this one by the name of its own extension,
+		// which is what it writes.
+		if _, declared := r.root.Attr("xmlns:loext"); !declared {
+			r.root.SetAttr("xmlns:loext", "urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0")
+		}
+		props.SetAttr("loext:writing-mode", "bt-lr")
+	}
 	node.SetAttr("table:style-name", r.auto("table-cell", "", []*xmltree.Node{props}))
 
 	if columns > 1 {
@@ -291,5 +303,23 @@ func (t *table) growColumns(total, spanned int, width lauda.Length) {
 		t.columns++
 		t.width += max(width, 0) / lauda.Length(spanned)
 		t.unsized = t.unsized || width <= 0
+	}
+}
+
+var directions = map[lauda.TextDirection]string{lauda.TextBottomToTop: "sideways-lr", lauda.TextTopToBottom: "tb-rl"}
+
+// rowHeight writes the height of a row in its properties.
+func rowHeight(props *xmltree.Node, s lauda.RowStyle) {
+	if s.Height == 0 {
+		return
+	}
+	props.RemoveAttr("style:row-height")
+	props.RemoveAttr("style:min-row-height")
+	if s.ExactHeight {
+		props.SetAttr("style:row-height", centimetres(s.Height))
+		props.SetAttr("style:use-optimal-row-height", "false")
+	} else {
+		props.RemoveAttr("style:use-optimal-row-height")
+		props.SetAttr("style:min-row-height", centimetres(s.Height))
 	}
 }

@@ -3,12 +3,14 @@ package document
 // Small rules both formats apply when creating content.
 
 import (
+	"cmp"
 	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/xmltree"
@@ -221,8 +223,8 @@ func CheckTableStyle(style lauda.TableStyle) error {
 
 // CheckRow refuses formatting of a row that cannot be written.
 func CheckRow(style lauda.RowStyle) error {
-	if style.Height < 0 {
-		return fmt.Errorf("%w: negative row height", lauda.ErrInvalidStyle)
+	if style.Height < 0 || (style.ExactHeight && style.Height == 0) {
+		return fmt.Errorf("%w: row height", lauda.ErrInvalidStyle)
 	}
 	return nil
 }
@@ -237,6 +239,9 @@ func CheckCell(style lauda.CellStyle) error {
 	}
 	if style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom {
 		return fmt.Errorf("%w: vertical alignment %d", lauda.ErrInvalidStyle, style.VAlign)
+	}
+	if style.Direction < lauda.TextHorizontal || style.Direction > lauda.TextTopToBottom {
+		return fmt.Errorf("%w: text direction %d", lauda.ErrInvalidStyle, style.Direction)
 	}
 	return checkBorders(style.Borders)
 }
@@ -270,4 +275,75 @@ func CheckTable(table *xmltree.Node, row string, cells ...string) error {
 		return fmt.Errorf("%w: table without cells", lauda.ErrInvalidStyle)
 	}
 	return nil
+}
+
+// Depths a list may have.
+const listDepths = 9
+
+// CheckList refuses a list that cannot be written.
+func CheckList(style lauda.ListStyle) error {
+	refuse := func(format string, args ...any) error {
+		return fmt.Errorf("%w: "+format, append([]any{lauda.ErrInvalidStyle}, args...)...)
+	}
+	if style.Start < 0 || (style.Kind != lauda.Bullets && style.Kind != lauda.Numbers) {
+		return refuse("list")
+	}
+	if len(style.Levels) > listDepths {
+		return refuse("list of %d levels", len(style.Levels))
+	}
+	for _, level := range style.Levels {
+		numbered := level.Format != lauda.FormatDefault || level.Pattern != "" || level.Parents || level.Start != 0
+		switch {
+		case level.Format < lauda.FormatDefault || level.Format > lauda.FormatUpperLetter:
+			return refuse("number format %d", level.Format)
+		case level.Start < 0 || level.Indent < 0:
+			return refuse("negative start or indent of a list level")
+		case level.Bullet != "" && (numbered || utf8.RuneCountInString(level.Bullet) != 1):
+			return refuse("bullet %q: one character, in a level without numbers", level.Bullet)
+		case level.Pattern != "" && strings.Count(level.Pattern, "%") != 1:
+			return refuse("pattern %q needs one %%", level.Pattern)
+		}
+	}
+	return nil
+}
+
+// ListLevel is one depth of a list with everything decided.
+type ListLevel struct {
+	Bullet        string // "" for a numbered level
+	Format        lauda.NumberFormat
+	Before, After string // text around the number
+	Parents       bool
+	Start         int
+	Indent        lauda.Length
+}
+
+// Symbols and numbers that repeat every three levels.
+var (
+	bullets = [3]string{"•", "◦", "▪"}
+	numbers = [3]lauda.NumberFormat{lauda.FormatDecimal, lauda.FormatLowerLetter, lauda.FormatLowerRoman}
+)
+
+// Level is the depth, from 0, of a list already checked.
+func Level(style lauda.ListStyle, depth int) ListLevel {
+	var asked lauda.ListLevel
+	if depth < len(style.Levels) {
+		asked = style.Levels[depth]
+	}
+	level := ListLevel{Indent: asked.Indent, Start: 1}
+	if level.Indent == 0 {
+		level.Indent = lauda.Inch(0.5 * float64(depth+1))
+	}
+	numbered := asked.Format != lauda.FormatDefault || asked.Pattern != "" || asked.Parents || asked.Start != 0
+	if asked.Bullet != "" || (!numbered && style.Kind == lauda.Bullets) {
+		level.Bullet = cmp.Or(asked.Bullet, bullets[depth%3])
+		return level
+	}
+	level.Format = cmp.Or(asked.Format, numbers[depth%3])
+	level.Before, level.After, _ = strings.Cut(cmp.Or(asked.Pattern, "%."), "%")
+	level.Parents = asked.Parents && depth > 0
+	if depth == 0 && style.Start > 0 {
+		level.Start = style.Start
+	}
+	level.Start = cmp.Or(asked.Start, level.Start)
+	return level
 }

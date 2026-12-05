@@ -197,13 +197,21 @@ type TableStyle struct {
 	Width   Length
 	Align   Align
 	Borders bool // single lines around the table and its cells
+	// FixedLayout keeps the widths of the columns whatever is typed in them.
+	// The columns of a .odt are always like this.
+	FixedLayout bool
+	// Style is the name of a table style the document has. Only .docx has them:
+	// a .odt gives ErrUnsupported.
+	Style string
 }
 
 // RowStyle formats a table row.
 type RowStyle struct {
-	Height  Length // minimum height
-	Header  bool   // repeat at the top of every page; only for the first rows
-	NoSplit bool   // do not break the row between pages
+	Height Length // minimum height
+	// ExactHeight keeps the row at Height, hiding what does not fit.
+	ExactHeight bool
+	Header      bool // repeat at the top of every page; only for the first rows
+	NoSplit     bool // do not break the row between pages
 }
 
 // CellStyle formats a table cell and says how many columns and rows it covers.
@@ -219,7 +227,18 @@ type CellStyle struct {
 	// Margins is the space between the lines of the cell and what is in it. All
 	// four apply together; nil keeps the usual ones.
 	Margins *Margins
+	// Direction turns the text of the cell on its side.
+	Direction TextDirection
 }
+
+// TextDirection is the way the lines of a cell run.
+type TextDirection int
+
+const (
+	TextHorizontal  TextDirection = iota
+	TextBottomToTop               // turned to the left, read from the bottom up
+	TextTopToBottom               // turned to the right, read from the top down
+)
 
 // ImageStyle sets the size of an image.
 //

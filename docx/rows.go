@@ -152,7 +152,7 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 		props.Append(t.el("cantSplit"))
 	}
 	if s.Height > 0 {
-		props.Append(t.el("trHeight", "val", twips(s.Height)))
+		props.Append(t.height(s))
 	}
 	if s.Header {
 		props.Append(t.el("tblHeader"))

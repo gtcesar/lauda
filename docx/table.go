@@ -4,9 +4,11 @@ package docx
 // keeps them, marked as continuation. This file adds those cells by itself.
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -38,6 +40,13 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		c.doc.core.Fail(err)
 	}
 	node, props := c.el("tbl"), c.el("tblPr")
+	if s.Style != "" {
+		if id, err := c.doc.tableStyle(s.Style); err != nil {
+			c.doc.core.Fail(err)
+		} else {
+			props.Append(c.el("tblStyle", "val", id))
+		}
+	}
 
 	if s.Width > 0 {
 		props.Append(c.el("tblW", "w", twips(s.Width), "type", "dxa"))
@@ -54,13 +63,22 @@ func (c *container) AddTable(style ...lauda.TableStyle) lauda.Table {
 		}
 		props.Append(borders)
 	}
+	if s.FixedLayout {
+		props.Append(c.el("tblLayout", "type", "fixed"))
+	}
 	// The inner margin of the cells is the default of Word. A new document has no
 	// table style to give it, and without one the text touches the borders.
-	margins := c.el("tblCellMar")
-	for _, side := range []string{"left", "right"} {
-		margins.Append(c.el(side, "w", "108", "type", "dxa"))
+	if s.Style == "" {
+		margins := c.el("tblCellMar")
+		for _, side := range []string{"left", "right"} {
+			margins.Append(c.el(side, "w", "108", "type", "dxa"))
+		}
+		props.Append(margins)
+	} else {
+		// Which of the special formats of the style show: first row and column.
+		props.Append(c.el("tblLook", "val", "04A0", "firstRow", "1", "lastRow", "0",
+			"firstColumn", "1", "lastColumn", "0", "noHBand", "0", "noVBand", "1"))
 	}
-	props.Append(margins)
 
 	grid := c.el("tblGrid")
 	node.Append(props, grid)
@@ -104,7 +122,7 @@ func (t *table) AddRow(style ...lauda.RowStyle) lauda.Row {
 		props.Append(t.el("cantSplit"))
 	}
 	if s.Height > 0 {
-		props.Append(t.el("trHeight", "val", twips(s.Height)))
+		props.Append(t.height(s))
 	}
 	if s.Header {
 		props.Append(t.el("tblHeader"))
@@ -178,6 +196,9 @@ func (r *row) cell(width lauda.Length, columns int, merge string, s lauda.CellSt
 		}
 		props.Append(margins)
 	}
+	if value, ok := directions[s.Direction]; ok {
+		props.Append(r.el("textDirection", "val", value))
+	}
 	vertical := map[lauda.VAlign]string{lauda.VAlignTop: "top", lauda.VAlignMiddle: "center", lauda.VAlignBottom: "bottom"}
 	if value, ok := vertical[s.VAlign]; ok {
 		props.Append(r.el("vAlign", "val", value))
@@ -233,4 +254,45 @@ func (t *table) growGrid(total, columns int, width lauda.Length) {
 		}
 		t.grid.Append(column)
 	}
+}
+
+var directions = map[lauda.TextDirection]string{lauda.TextBottomToTop: "btLr", lauda.TextTopToBottom: "tbRl"}
+
+// height writes the height of a row.
+func (b *builder) height(s lauda.RowStyle) *xmltree.Node {
+	node := b.el("trHeight", "val", twips(s.Height))
+	if s.ExactHeight {
+		node.SetAttr(b.prefix+"hRule", "exact")
+	}
+	return node
+}
+
+// tableStyle returns the id of a table style, found by id or by name.
+func (d *Document) tableStyle(name string) (string, error) {
+	missing := fmt.Errorf("%w: table style %q", lauda.ErrUnknownStyle, name)
+	part, err := d.stylesPart(false)
+	if err != nil || part == "" {
+		return "", cmp.Or(err, missing)
+	}
+	tree, err := d.core.Tree(part)
+	if err != nil {
+		return "", err
+	}
+	byName := ""
+	for _, node := range tree.Root().Children() {
+		if word(node) != "style" || attribute(node, "type") != "table" {
+			continue
+		}
+		id := attribute(node, "styleId")
+		if id == name {
+			return id, nil
+		}
+		if strings.EqualFold(attribute(childNamed(node, "name"), "val"), name) {
+			byName = id
+		}
+	}
+	if byName == "" {
+		return "", missing
+	}
+	return byName, nil
 }

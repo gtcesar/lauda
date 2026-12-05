@@ -157,10 +157,7 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 		if old := childElement(own, "style:table-row-properties"); old != nil {
 			props = old.Clone()
 		}
-		if s.Height > 0 {
-			props.RemoveAttr("style:row-height")
-			props.SetAttr("style:min-row-height", centimetres(s.Height))
-		}
+		rowHeight(props, s)
 		if s.NoSplit {
 			props.SetAttr("fo:keep-together", "always")
 		}

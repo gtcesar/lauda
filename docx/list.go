@@ -9,6 +9,7 @@ import (
 	"github.com/gtcesar/lauda/internal/seal"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/gtcesar/lauda"
 	"github.com/gtcesar/lauda/internal/document"
@@ -16,12 +17,6 @@ import (
 )
 
 const numberingType = "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"
-
-// What repeats every three levels.
-var (
-	bulletSymbols = [3]string{"•", "◦", "▪"}
-	numberFormats = [3]string{"decimal", "lowerLetter", "lowerRoman"}
-)
 
 type list struct {
 	seal.Seal
@@ -70,8 +65,8 @@ func (l *list) AddItem(level ...int) lauda.Paragraph {
 
 // newNumbering adds the definition of one list and returns its number.
 func (d *Document) newNumbering(style lauda.ListStyle) (string, error) {
-	if style.Start < 0 || (style.Kind != lauda.Bullets && style.Kind != lauda.Numbers) {
-		return "", fmt.Errorf("%w: list", lauda.ErrInvalidStyle)
+	if err := document.CheckList(style); err != nil {
+		return "", err
 	}
 	part, err := d.linkedPart("numbering", numberingType, true)
 	if err != nil {
@@ -108,20 +103,27 @@ func (d *Document) newNumbering(style lauda.ListStyle) (string, error) {
 	return strconv.Itoa(numberID), nil
 }
 
-// level describes one depth of a list, indented half an inch from the previous.
+// level describes one depth of a list.
 func (b *builder) level(style lauda.ListStyle, depth int) *xmltree.Node {
-	start, format, text := 1, "bullet", bulletSymbols[depth%3]
-	if style.Kind == lauda.Numbers {
-		format, text = numberFormats[depth%3], "%"+strconv.Itoa(depth+1)+"."
-		if depth == 0 && style.Start > 0 {
-			start = style.Start
+	l := document.Level(style, depth)
+	format, text := "bullet", l.Bullet
+	if l.Bullet == "" {
+		format = pageNumberFormats[l.Format]
+		own := "%" + strconv.Itoa(depth+1)
+		if l.Parents {
+			var all []string
+			for i := range depth + 1 {
+				all = append(all, "%"+strconv.Itoa(i+1))
+			}
+			own = strings.Join(all, ".")
 		}
+		text = l.Before + own + l.After
 	}
 	level := b.el("lvl", "ilvl", strconv.Itoa(depth))
 	props := b.el("pPr")
-	props.Append(b.el("ind", "left", strconv.Itoa(720*(depth+1)), "hanging", "360"))
+	props.Append(b.el("ind", "left", twips(l.Indent), "hanging", "360"))
 	level.Append(
-		b.el("start", "val", strconv.Itoa(start)),
+		b.el("start", "val", strconv.Itoa(l.Start)),
 		b.el("numFmt", "val", format),
 		b.el("lvlText", "val", text),
 		b.el("lvlJc", "val", "left"),
