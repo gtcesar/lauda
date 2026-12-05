@@ -3,6 +3,7 @@ package odt
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/config"
 	"io"
 	"strings"
 
@@ -47,31 +48,31 @@ const (
 
 // Open reads an .odt from a path.
 func Open(path string, options ...lauda.Option) (*Document, error) {
-	config := lauda.NewConfig(options...)
-	data, err := document.ReadFile(path, config)
+	settings := document.Configure(options)
+	data, err := document.ReadFile(path, settings)
 	if err != nil {
 		return nil, err
 	}
-	return open(data, config)
+	return open(data, settings)
 }
 
 // OpenReader reads an .odt from any random access source.
 func OpenReader(r io.ReaderAt, size int64, options ...lauda.Option) (*Document, error) {
-	config := lauda.NewConfig(options...)
-	data, err := document.ReadAt(r, size, config)
+	settings := document.Configure(options)
+	data, err := document.ReadAt(r, size, settings)
 	if err != nil {
 		return nil, err
 	}
-	return open(data, config)
+	return open(data, settings)
 }
 
 // OpenBytes reads an .odt already in memory.
 func OpenBytes(data []byte, options ...lauda.Option) (*Document, error) {
-	return open(data, lauda.NewConfig(options...))
+	return open(data, document.Configure(options))
 }
 
-func open(data []byte, config lauda.Config) (*Document, error) {
-	base, err := document.New(data, lauda.ODT, config)
+func open(data []byte, settings config.Config) (*Document, error) {
+	base, err := document.New(data, lauda.ODT, settings)
 	if err != nil {
 		return nil, err
 	}

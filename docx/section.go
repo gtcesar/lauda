@@ -6,6 +6,7 @@ package docx
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/seal"
 	"slices"
 	"strconv"
 
@@ -15,6 +16,7 @@ import (
 )
 
 type section struct {
+	seal.Seal
 	doc  *Document
 	node *xmltree.Node // the w:sectPr
 }
@@ -182,11 +184,11 @@ func (s *section) SetPage(style lauda.PageStyle) {
 		page := s.property(b, "pgSz")
 		width, height := number(page, "w"), number(page, "h")
 		if width == 0 || height == 0 {
-			width, height = lauda.A4.Width.Twips(), lauda.A4.Height.Twips()
+			width, height = inTwips(lauda.A4.Width), inTwips(lauda.A4.Height)
 		}
 		wide := width > height
 		if style.Size != (lauda.PaperSize{}) {
-			width, height = style.Size.Width.Twips(), style.Size.Height.Twips()
+			width, height = inTwips(style.Size.Width), inTwips(style.Size.Height)
 			// A paper given upright keeps a section that was lying down that way.
 			wide = width > height || (wide && width < height)
 		}
@@ -217,16 +219,16 @@ func (s *section) SetPage(style lauda.PageStyle) {
 			}
 		}
 		if m := style.Margins; m != nil {
-			set(margins, "top", m.Top.Twips())
-			set(margins, "right", m.Right.Twips())
-			set(margins, "bottom", m.Bottom.Twips())
-			set(margins, "left", m.Left.Twips())
+			set(margins, "top", inTwips(m.Top))
+			set(margins, "right", inTwips(m.Right))
+			set(margins, "bottom", inTwips(m.Bottom))
+			set(margins, "left", inTwips(m.Left))
 		}
 		if style.HeaderDistance > 0 {
-			set(margins, "header", style.HeaderDistance.Twips())
+			set(margins, "header", inTwips(style.HeaderDistance))
 		}
 		if style.FooterDistance > 0 {
-			set(margins, "footer", style.FooterDistance.Twips())
+			set(margins, "footer", inTwips(style.FooterDistance))
 		}
 	}
 

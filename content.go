@@ -6,6 +6,7 @@ package lauda
 
 import (
 	"errors"
+	"github.com/gtcesar/lauda/internal/seal"
 	"math"
 )
 
@@ -26,7 +27,6 @@ const (
 	emuPerCm   = 360_000
 	emuPerPt   = 12_700
 	emuPerPx   = 9_525 // a screen pixel, 1/96 of an inch
-	emuPerTwip = 635
 )
 
 // Cm is a length in centimetres.
@@ -43,9 +43,6 @@ func Pt(v float64) Length { return Length(math.Round(v * emuPerPt)) }
 
 // Px is a length in screen pixels, 1/96 of an inch.
 func Px(v float64) Length { return Length(math.Round(v * emuPerPx)) }
-
-// Twips is the unit of page and table sizes in .docx (1/1440 of an inch).
-func (l Length) Twips() int { return int(math.Round(float64(l) / emuPerTwip)) }
 
 // Align is the horizontal alignment of a paragraph or of a table.
 type Align int
@@ -131,6 +128,7 @@ type ImageStyle struct {
 // Container is anything that holds blocks: the body or a table cell. Each
 // method takes the style as an optional last argument.
 type Container interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	// AddParagraph appends an empty paragraph.
 	AddParagraph(style ...ParagraphStyle) Paragraph
 	// AddText appends a paragraph with one run of text.
@@ -151,6 +149,7 @@ type Container interface {
 
 // Paragraph receives runs of text, each with its own formatting.
 type Paragraph interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	// AddText appends a run. It returns the paragraph, so calls can be chained.
 	AddText(text string, style ...TextStyle) Paragraph
 	// AddImage appends an image in the line, like a large character.
@@ -180,12 +179,14 @@ type Paragraph interface {
 
 // Table is built row by row.
 type Table interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	AddRow(style ...RowStyle) Row
 }
 
 // Row is built cell by cell. Columns taken by a RowSpan from above are filled
 // automatically; add only the cells that are really there.
 type Row interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	AddCell(width Length, style ...CellStyle) Cell
 }
 

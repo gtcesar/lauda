@@ -8,7 +8,7 @@ Fill templates, write reports, review documents — one API, two formats.
 ![Go](https://img.shields.io/badge/Go-1.24+-00ADD8?logo=go&logoColor=white)
 ![Dependencies](https://img.shields.io/badge/dependencies-none-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
-![Status](https://img.shields.io/badge/status-pre--1.0-orange)
+![Status](https://img.shields.io/badge/status-0.x%20%C2%B7%20not%201.0%20yet-orange)
 
 <br>
 
@@ -30,7 +30,7 @@ Fill templates, write reports, review documents — one API, two formats.
 [Links, notes, contents](#-links-notes-and-table-of-contents) ·
 [Review and forms](#-review-and-forms) · [Errors](#%EF%B8%8F-errors) ·
 [Formats](#%EF%B8%8F-where-the-formats-differ) · [How it works](#-how-it-works) ·
-[Status](#%EF%B8%8F-status-and-roadmap)
+[Status](#-status)
 
 ## ✨ Why
 
@@ -98,7 +98,8 @@ func main() {
   a note, a comment or a typed page break, it returns `ErrUnsupported` and changes nothing.
   A "page break before" is kept.
 - Body, headers, footers, tables, text boxes, notes and comments are covered.
-- Values are escaped, and a value that looks like a mark is not filled again.
+- Values are escaped. A value that looks like a mark is not filled again in the same call;
+  a later call does fill it, so give all values at once when they come from users.
 
 Try it with the templates in the repository:
 
@@ -142,6 +143,9 @@ return doc.SaveFile("report.docx")
 ```go
 func write(doc lauda.Editor) error { /* works for .docx and .odt */ }
 ```
+
+Only Lauda implements its interfaces, so they can gain methods in new versions. For a test
+double, embed the interface in a struct and define the methods you use.
 
 The body, a table cell, a header and the place of a mark are all a `Container`, so they
 accept the same content.
@@ -219,6 +223,8 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
 - `DefineStyle` with the name of an existing style replaces its whole definition. A style
   cannot be based on itself, directly or through its parents.
 - `SetDefaultText` is the base of the document: styles that set a font or size still win.
+- An empty value means "inherit". There is no way yet to turn bold off, or to set a space
+  of zero, over a style that says otherwise.
 - Each `AddList` counts on its own; levels go from 0 to 8.
 
 ## 🔗 Links, notes and table of contents
@@ -268,13 +274,23 @@ doc.SetControl("customer", "Acme Ltd.")  // by tag or title
 ```
 
 Text, rich text, date and list controls can be filled. Check boxes, pictures, controls
-holding tables and controls bound to data return `ErrUnsupported`.
+holding tables and controls bound to data return `ErrUnsupported`. The `Type` of a control
+has constants, such as `docx.ControlDate`.
 
 ## ⚠️ Errors
 
 Opening, reading and saving return errors to be checked with `errors.Is`. The methods that
 build content return no error, so calls can be chained: the first problem is kept and
-returned by `Save` or `SaveFile`.
+returned by `Save` or `SaveFile`. `doc.Err()` shows it before that:
+
+```go
+body.AddParagraph(lauda.ParagraphStyle{Style: "Remark"}).AddText("Dates count from issue.")
+if err := doc.Err(); err != nil {
+	return err // such as a style the document does not have
+}
+```
+
+What can only be judged at the end, such as a table without cells, shows on `Save` alone.
 
 | Error | When |
 |---|---|
@@ -310,6 +326,9 @@ A `.docx` or `.odt` file is a ZIP full of XML. Lauda does not convert it into a 
 its own and back, which would drop whatever the model does not know. It edits the XML tree
 of the file itself and rewrites only the nodes that changed.
 
+`Parts()` lists the files of that ZIP and `Part(name)` returns one as it would be saved:
+what is left for saving, such as writing a table of contents, is done first.
+
 ```text
 lauda            interfaces, options, measures, errors
 ├── docx         WordprocessingML
@@ -320,24 +339,34 @@ lauda            interfaces, options, measures, errors
     └── pack       ZIP, content types, manifest, safety limits
 ```
 
-## 🗺️ Status and roadmap
+## 🚦 Status
 
-| Version | Delivery | |
-|---|---|---|
-| 0.1 | open and save without changing content | ✅ |
-| 0.2 | read text, template marks and values | ✅ |
-| 0.3 | paragraphs, formatting and tables | ✅ |
-| 0.4 | images | ✅ |
-| 0.5 | pages, headers, footers, page numbers | ✅ |
-| 0.6 | named styles and lists | ✅ |
-| 0.7 | `.odt` parity for document creation | ✅ |
-| 0.8 | links, bookmarks, notes, table of contents | ✅ |
-| 0.9 | comments, tracked changes, content controls | ✅ |
-| 1.0 | stable API, checked in Microsoft Word | 🚧 |
+> **Lauda has not reached 1.0.** It is in the 0.x series: ready to try, but a new version
+> may still change the API. The [changelog](CHANGELOG.md) tells what changed in each one.
 
-**Before 1.0 the API may still change.** Results have been checked with LibreOffice and
-against the official schemas of both formats; verification in Microsoft Word is still
-pending.
+**Works today**, in `.docx` and `.odt`:
+
+- open and save without losing content, read the text;
+- fill templates with text, pictures and whole blocks;
+- create paragraphs, headings, tables, lists, styles, images, pages, headers, footers,
+  links, bookmarks, notes and tables of contents;
+- add and read comments, accept or reject tracked changes;
+- fill content controls (`.docx`).
+
+The results are checked with LibreOffice and against the official schemas of both formats.
+
+**Missing before 1.0**
+
+- [ ] Check the results in Microsoft Word
+- [ ] Use the API for a while before promising to keep it
+
+**Not supported yet**
+
+- repeating a table row or a block of a template for a list of items;
+- recording new tracked changes;
+- filling check boxes, picture controls and controls bound to data;
+- creating charts, equations and shapes;
+- the old `.doc` format, RTF, and exporting to PDF.
 
 ## 🧪 Development
 

@@ -10,6 +10,8 @@ package lauda
 
 import (
 	"errors"
+	"github.com/gtcesar/lauda/internal/config"
+	"github.com/gtcesar/lauda/internal/seal"
 	"io"
 
 	"github.com/gtcesar/lauda/internal/pack"
@@ -25,8 +27,12 @@ const (
 )
 
 // Document is what every open document can do, whatever its format.
-// An interface in Go is satisfied automatically by any type with these methods.
+//
+// This interface and the others of the library are implemented only by lauda,
+// so that they can gain methods in later versions. A test that needs a double
+// embeds the interface in a struct and defines the methods it uses.
 type Document interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	// Format tells which format the document is in.
 	Format() Format
 	// Parts lists the files inside the package, in their original order.
@@ -52,6 +58,11 @@ type Document interface {
 	// RejectChanges undoes every pending change and returns how many there
 	// were. Nothing is touched if one of them cannot be undone.
 	RejectChanges() (int, error)
+	// Err returns the first problem found by the methods that build content,
+	// which return no error themselves. It is final: Save returns it too. What
+	// can only be judged at the end, such as a table without cells, is not
+	// here and shows only on Save.
+	Err() error
 	// Part returns a copy of the content of one of those files.
 	Part(name string) ([]byte, error)
 	// Save writes the document to any destination: file, HTTP response, buffer.
@@ -67,26 +78,13 @@ type Limits = pack.Limits
 // DefaultLimits returns the limits used when none is given.
 func DefaultLimits() Limits { return pack.DefaultLimits() }
 
-// Config is the result of applying the options. Format packages read it.
-type Config struct {
-	Limits Limits
-}
-
-// Option changes how a document is opened.
-type Option func(*Config)
+// Option changes how a document is opened. Options are made by this package,
+// such as WithLimits.
+type Option func(*config.Config)
 
 // WithLimits replaces the safety limits.
 func WithLimits(limits Limits) Option {
-	return func(c *Config) { c.Limits = limits }
-}
-
-// NewConfig starts from the defaults and applies each option in order.
-func NewConfig(options ...Option) Config {
-	config := Config{Limits: DefaultLimits()}
-	for _, option := range options {
-		option(&config)
-	}
-	return config
+	return func(c *config.Config) { c.Limits = limits }
 }
 
 // Errors to be checked with errors.Is. The ones coming from the internal

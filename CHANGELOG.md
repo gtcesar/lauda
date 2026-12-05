@@ -1,6 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 — 2026-12-05
+
+### API
+
+- Breaking: only lauda implements its interfaces (`Document`, `Editor`, `Container`,
+  `Paragraph`, `Table`, `Row`, `Cell`, `Section`, `List`). A test double embeds one.
+- Breaking: `Config`, `NewConfig` and `Length.Twips` are gone; they served the library
+  itself. `Option` and `WithLimits` work as before.
+- Breaking: `docx.Control.Type` is a `ControlType`, with constants. Comparing it with a
+  string still compiles.
+- `Err()` returns the first problem of the methods that build content, before `Save`.
+
+### Fixes
 
 - `SetBlock` no longer discards a picture, note, comment or break that shares the
   paragraph of the mark: it returns `ErrUnsupported` and changes nothing. A "page

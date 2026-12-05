@@ -13,23 +13,46 @@ import (
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
+// ControlType says what kind of content control it is. A file may hold one that
+// is not listed here.
+type ControlType string
+
+const (
+	ControlRichText             ControlType = "richText"
+	ControlText                 ControlType = "text"
+	ControlDate                 ControlType = "date"
+	ControlComboBox             ControlType = "comboBox"
+	ControlDropDownList         ControlType = "dropDownList"
+	ControlPicture              ControlType = "picture"
+	ControlCheckbox             ControlType = "checkbox"
+	ControlDocPartObj           ControlType = "docPartObj" // such as a table of contents
+	ControlDocPartList          ControlType = "docPartList"
+	ControlGroup                ControlType = "group"
+	ControlCitation             ControlType = "citation"
+	ControlEquation             ControlType = "equation"
+	ControlBibliography         ControlType = "bibliography"
+	ControlRepeatingSection     ControlType = "repeatingSection"
+	ControlRepeatingSectionItem ControlType = "repeatingSectionItem"
+)
+
 // Control is a content control of the document.
 type Control struct {
 	Tag   string // name for programs
 	Title string // name shown in Word
-	Type  string // "richText", "text", "date", "comboBox", "dropDownList", "picture", "checkbox"...
+	Type  ControlType
 	Text  string // current value; empty while it shows the placeholder
 }
 
-// Elements of w:sdtPr that say what kind of control it is.
-var controlTypes = []string{
-	"text", "date", "comboBox", "dropDownList", "picture", "checkbox", "richText",
-	"docPartObj", "docPartList", "group", "citation", "equation", "bibliography",
-	"repeatingSection", "repeatingSectionItem",
+// The elements of w:sdtPr that say what kind of control it is have the names of
+// the types.
+var controlTypes = []ControlType{
+	ControlText, ControlDate, ControlComboBox, ControlDropDownList, ControlPicture, ControlCheckbox,
+	ControlRichText, ControlDocPartObj, ControlDocPartList, ControlGroup, ControlCitation,
+	ControlEquation, ControlBibliography, ControlRepeatingSection, ControlRepeatingSectionItem,
 }
 
 // The kinds whose value is plain text.
-var textControls = []string{"richText", "text", "date", "comboBox", "dropDownList"}
+var textControls = []ControlType{ControlRichText, ControlText, ControlDate, ControlComboBox, ControlDropDownList}
 
 type control struct {
 	part                 string
@@ -58,14 +81,14 @@ func (d *Document) controls() ([]control, error) {
 			if c.contents == nil {
 				return true
 			}
-			c.Type = "richText" // a control that names no type
+			c.Type = ControlRichText // a control that names no type
 			if c.properties != nil {
 				c.Tag = attribute(childNamed(c.properties, "tag"), "val")
 				c.Title = attribute(childNamed(c.properties, "alias"), "val")
 				for _, child := range c.properties.Children() {
 					// Check boxes come from a later version, in another namespace.
-					if slices.Contains(controlTypes, child.Name().Local) {
-						c.Type = child.Name().Local
+					if kind := ControlType(child.Name().Local); slices.Contains(controlTypes, kind) {
+						c.Type = kind
 					}
 				}
 			}
@@ -127,7 +150,7 @@ func (d *Document) SetControl(name, value string) (int, error) {
 		reason := ""
 		switch {
 		case !slices.Contains(textControls, c.Type):
-			reason = "of type " + c.Type
+			reason = "of type " + string(c.Type)
 		case c.properties != nil && childNamed(c.properties, "dataBinding") != nil:
 			// Word would put the bound data back over the value.
 			reason = "is bound to data"

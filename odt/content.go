@@ -7,6 +7,7 @@ package odt
 import (
 	"bytes"
 	"fmt"
+	"github.com/gtcesar/lauda/internal/seal"
 	"slices"
 	"strconv"
 	"strings"
@@ -40,6 +41,7 @@ var rootOrder = []string{"scripts", "font-face-decls", "styles", "automatic-styl
 // builder creates elements for one part. Headers live in styles.xml and have
 // automatic styles of their own, apart from the ones of the body.
 type builder struct {
+	seal.Seal
 	doc  *Document
 	part string
 	root *xmltree.Node

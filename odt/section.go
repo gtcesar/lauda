@@ -6,6 +6,7 @@ package odt
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/seal"
 	"slices"
 	"strconv"
 	"strings"
@@ -16,6 +17,7 @@ import (
 )
 
 type section struct {
+	seal.Seal
 	doc    *Document
 	master string // name of the master page
 }
@@ -247,10 +249,10 @@ func (d *Document) Sections() ([]lauda.Section, error) {
 	if err != nil {
 		return nil, err
 	}
-	sections := []lauda.Section{&section{d, first}}
+	sections := []lauda.Section{&section{doc: d, master: first}}
 	for i, block := range blocks(text) {
 		if master := content.breakOf(block); i > 0 && master != "" {
-			sections = append(sections, &section{d, master})
+			sections = append(sections, &section{doc: d, master: master})
 		}
 	}
 	return sections, nil
@@ -363,7 +365,7 @@ func (d *Document) AddSection(style ...lauda.PageStyle) (lauda.Section, error) {
 	(&container{builder: content, parent: text, body: true}).add(p)
 	d.pending = p
 
-	s := &section{d, name}
+	s := &section{doc: d, master: name}
 	if len(style) > 0 {
 		s.SetPage(style[0])
 	}
@@ -656,7 +658,7 @@ func (d *Document) widthAround(node *xmltree.Node) lauda.Length {
 			break
 		}
 	}
-	return (&section{d, master}).textWidth()
+	return (&section{doc: d, master: master}).textWidth()
 }
 
 func (s *section) textWidth() lauda.Length {

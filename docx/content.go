@@ -5,6 +5,7 @@ package docx
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/seal"
 	"math"
 	"strconv"
 
@@ -19,6 +20,7 @@ const transitional = "http://schemas.openxmlformats.org/wordprocessingml/2006/ma
 
 // builder creates elements for one part, using the prefix that part uses.
 type builder struct {
+	seal.Seal
 	doc    *Document
 	part   string
 	prefix string // "w:" in practically every document
@@ -57,7 +59,10 @@ func (b *builder) color(value string) (string, bool) {
 	return hex, true
 }
 
-func twips(l lauda.Length) string { return strconv.Itoa(l.Twips()) }
+func twips(l lauda.Length) string { return strconv.Itoa(inTwips(l)) }
+
+// inTwips converts to the unit of page and table sizes, 1/1440 of an inch.
+func inTwips(l lauda.Length) int { return int(math.Round(float64(l) / 635)) }
 
 // first returns the optional style argument, or the zero value.
 func first[T any](values []T) T {

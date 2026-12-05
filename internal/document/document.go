@@ -6,6 +6,8 @@ package document
 import (
 	"errors"
 	"fmt"
+	"github.com/gtcesar/lauda/internal/config"
+	"github.com/gtcesar/lauda/internal/seal"
 	"io"
 	"io/fs"
 	"math/rand/v2"
@@ -19,6 +21,7 @@ import (
 
 // Base is the common part of an open document.
 type Base struct {
+	seal.Seal
 	Package *pack.Package
 	format  lauda.Format
 	dialect Dialect
@@ -33,8 +36,17 @@ type Base struct {
 	checks []func() error // conditions verified at every save
 }
 
+// Configure starts from the defaults and applies each option in order.
+func Configure(options []lauda.Option) config.Config {
+	settings := config.Config{Limits: lauda.DefaultLimits()}
+	for _, option := range options {
+		option(&settings)
+	}
+	return settings
+}
+
 // ReadFile loads a file, refusing it before reading if it is over the limit.
-func ReadFile(path string, config lauda.Config) ([]byte, error) {
+func ReadFile(path string, settings config.Config) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
@@ -44,12 +56,12 @@ func ReadFile(path string, config lauda.Config) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ReadAt(file, info.Size(), config)
+	return ReadAt(file, info.Size(), settings)
 }
 
 // ReadAt loads size bytes from any random access source.
-func ReadAt(r io.ReaderAt, size int64, config lauda.Config) ([]byte, error) {
-	limit := config.Limits.MaxPackageSize
+func ReadAt(r io.ReaderAt, size int64, settings config.Config) ([]byte, error) {
+	limit := settings.Limits.MaxPackageSize
 	if limit <= 0 {
 		limit = lauda.DefaultLimits().MaxPackageSize
 	}
@@ -95,6 +107,10 @@ func (b *Base) Fail(err error) {
 	}
 }
 
+// Err returns the first problem found while building content, which Save would
+// report; nil if there is none.
+func (b *Base) Err() error { return b.err }
+
 // BeforeSave registers work that depends on the whole content, such as the
 // entries of a table of contents. It runs before every save, so doing it twice
 // must give the same result.
@@ -132,8 +148,8 @@ func (b *Base) flush() error {
 func (b *Base) Use(dialect Dialect) { b.dialect = dialect }
 
 // New opens the package. The format package checks its content afterwards.
-func New(data []byte, format lauda.Format, config lauda.Config) (*Base, error) {
-	p, err := pack.Open(data, config.Limits)
+func New(data []byte, format lauda.Format, settings config.Config) (*Base, error) {
+	p, err := pack.Open(data, settings.Limits)
 	if err != nil {
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package document
 
 import (
+	"github.com/gtcesar/lauda/internal/seal"
 	"io"
 
 	"github.com/gtcesar/lauda"
@@ -10,6 +11,8 @@ import (
 // this interface and keeps the Base itself in a private field: the methods
 // listed here are promoted to its Document, and the internal ones are not.
 type Public interface {
+	Sealed(seal.Token)
+	Err() error
 	Format() lauda.Format
 	Parts() []string
 	Part(name string) ([]byte, error)

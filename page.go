@@ -1,5 +1,7 @@
 package lauda
 
+import "github.com/gtcesar/lauda/internal/seal"
+
 // Pages. A document is made of one or more sections, and each section says the
 // size of its pages and which header and footer they show.
 
@@ -59,6 +61,7 @@ const (
 
 // Section is a run of pages with the same setup.
 type Section interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	// SetPage changes the setup of the pages.
 	SetPage(style PageStyle)
 	// Header returns the header of the section, creating it if needed. New

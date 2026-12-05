@@ -35,9 +35,10 @@ func bodyXML(t *testing.T, doc *docx.Document) string {
 }
 
 func TestUnits(t *testing.T) {
-	for got, want := range map[int]int{lauda.Inch(1).Twips(): 1440, lauda.Cm(2).Twips(): 1134, lauda.Pt(6).Twips(): 120, lauda.Mm(10).Twips(): 567} {
+	// Lengths are kept in English Metric Units, 914 400 to the inch.
+	for got, want := range map[lauda.Length]lauda.Length{lauda.Inch(1): 914_400, lauda.Cm(2): 720_000, lauda.Pt(6): 76_200, lauda.Mm(10): 360_000} {
 		if got != want {
-			t.Errorf("twips = %d, want %d", got, want)
+			t.Errorf("length = %d, want %d", got, want)
 		}
 	}
 }

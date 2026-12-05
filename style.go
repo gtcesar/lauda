@@ -3,7 +3,10 @@ package lauda
 // Named styles and lists. A named style keeps formatting in one place: change
 // the style and every paragraph that uses it changes with it.
 
-import "errors"
+import (
+	"errors"
+	"github.com/gtcesar/lauda/internal/seal"
+)
 
 // ErrUnknownStyle: the document has no style with that name.
 var ErrUnknownStyle = errors.New("lauda: style not found in the document")
@@ -48,6 +51,7 @@ type ListStyle struct {
 
 // List receives items. Each list counts on its own.
 type List interface {
+	Sealed(seal.Token) // only lauda implements this interface
 	// AddItem appends an empty item. The level goes from 0, the outermost, to 8.
 	AddItem(level ...int) Paragraph
 }

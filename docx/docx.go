@@ -3,6 +3,7 @@ package docx
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/config"
 	"io"
 	"slices"
 	"strings"
@@ -54,33 +55,33 @@ var mainContentTypes = map[string]bool{
 
 // Open reads a .docx from a path.
 func Open(path string, options ...lauda.Option) (*Document, error) {
-	config := lauda.NewConfig(options...)
-	data, err := document.ReadFile(path, config)
+	settings := document.Configure(options)
+	data, err := document.ReadFile(path, settings)
 	if err != nil {
 		return nil, err
 	}
-	return open(data, config)
+	return open(data, settings)
 }
 
 // OpenReader reads a .docx from any random access source.
 func OpenReader(r io.ReaderAt, size int64, options ...lauda.Option) (*Document, error) {
-	config := lauda.NewConfig(options...)
-	data, err := document.ReadAt(r, size, config)
+	settings := document.Configure(options)
+	data, err := document.ReadAt(r, size, settings)
 	if err != nil {
 		return nil, err
 	}
-	return open(data, config)
+	return open(data, settings)
 }
 
 // OpenBytes reads a .docx already in memory.
 func OpenBytes(data []byte, options ...lauda.Option) (*Document, error) {
-	return open(data, lauda.NewConfig(options...))
+	return open(data, document.Configure(options))
 }
 
 // open finds the main part the way the standard says: through the package
 // relationships, never by assuming it is word/document.xml.
-func open(data []byte, config lauda.Config) (*Document, error) {
-	base, err := document.New(data, lauda.DOCX, config)
+func open(data []byte, settings config.Config) (*Document, error) {
+	base, err := document.New(data, lauda.DOCX, settings)
 	if err != nil {
 		return nil, err
 	}

@@ -5,6 +5,7 @@ package odt
 
 import (
 	"fmt"
+	"github.com/gtcesar/lauda/internal/seal"
 	"strconv"
 
 	"github.com/gtcesar/lauda"
@@ -19,6 +20,7 @@ var (
 )
 
 type list struct {
+	seal.Seal
 	container *container
 	style     lauda.ListStyle
 	name      string        // list style, created with the first item
