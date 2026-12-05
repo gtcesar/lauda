@@ -144,6 +144,9 @@ func (p Picture) Size(style lauda.ImageStyle, limit lauda.Length) (width, height
 	if style.Width < 0 || style.Height < 0 {
 		return 0, 0, fmt.Errorf("%w: negative image size", lauda.ErrInvalidStyle)
 	}
+	if err := checkPlacement(style); err != nil {
+		return 0, 0, err
+	}
 	if style.Stretch && (style.Width == 0 || style.Height == 0) {
 		return 0, 0, fmt.Errorf("%w: Stretch needs width and height", lauda.ErrInvalidStyle)
 	}
@@ -166,4 +169,25 @@ func (p Picture) Size(style lauda.ImageStyle, limit lauda.Length) (width, height
 	// A side is never zero, or the editor would reject the drawing.
 	side := func(v float64) lauda.Length { return lauda.Length(max(1, math.Round(v*scale))) }
 	return side(w), side(h), nil
+}
+
+// checkPlacement refuses a place for an image that cannot be written.
+func checkPlacement(style lauda.ImageStyle) error {
+	refuse := func(why string) error { return fmt.Errorf("%w: %s", lauda.ErrInvalidStyle, why) }
+	switch {
+	case style.Wrap < lauda.WrapInline || style.Wrap > lauda.WrapFront:
+		return refuse("image wrapping")
+	case style.Align < lauda.AlignDefault || style.Align > lauda.AlignRight:
+		return refuse("an image is aligned left, center or right")
+	case style.VAlign < lauda.VAlignDefault || style.VAlign > lauda.VAlignBottom:
+		return refuse("vertical alignment of an image")
+	case style.Wrap == lauda.WrapInline && (style.X != 0 || style.Y != 0 || style.FromPage ||
+		style.Align != lauda.AlignDefault || style.VAlign != lauda.VAlignDefault):
+		return refuse("only a floating image has a place of its own")
+	case style.Align != lauda.AlignDefault && style.X != 0:
+		return refuse("an image has X or Align, not both")
+	case style.VAlign != lauda.VAlignDefault && (style.Y != 0 || !style.FromPage):
+		return refuse("VAlign of an image goes with FromPage and without Y")
+	}
+	return nil
 }

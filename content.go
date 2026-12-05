@@ -250,7 +250,29 @@ type ImageStyle struct {
 	Width   Length
 	Height  Length
 	Stretch bool // use exactly Width and Height, even if it distorts
+
+	// Wrap lets the image float, out of the line of text. The fields below are
+	// only for such an image: with WrapInline they give ErrInvalidStyle.
+	Wrap ImageWrap
+	// X and Y are measured from the left of the column and the top of the
+	// paragraph that holds the image or, with FromPage, from the corner of the
+	// sheet. Negative values go left and up.
+	X, Y     Length
+	FromPage bool
+	Align    Align  // left, center or right, instead of X
+	VAlign   VAlign // top, middle or bottom of the sheet, instead of Y; needs FromPage
 }
+
+// ImageWrap says how text goes around an image.
+type ImageWrap int
+
+const (
+	WrapInline    ImageWrap = iota // in the line, like a large character
+	WrapSquare                     // floating, text on both sides
+	WrapTopBottom                  // floating, text only above and below
+	WrapBehind                     // behind the text, as a watermark
+	WrapFront                      // over the text, as a stamp
+)
 
 // Block is what a Container holds: a Paragraph or a Table. Use a type switch
 // to tell them apart.

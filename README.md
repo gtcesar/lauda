@@ -458,6 +458,20 @@ doc.SetImage("photo", photo, lauda.ImageStyle{Width: lauda.Cm(6)})
 cell.AddImage(photo, lauda.ImageStyle{Height: lauda.Cm(4)})
 ```
 
+An image may also float, with the text going around it, behind it or under it:
+
+```go
+p.AddImage(photo, lauda.ImageStyle{Width: lauda.Cm(4), Wrap: lauda.WrapSquare, Align: lauda.AlignRight})
+
+// A watermark: behind the text, in the middle of every page that shows this header.
+header.AddImage(draft, lauda.ImageStyle{
+	Wrap: lauda.WrapBehind, FromPage: true, Align: lauda.AlignCenter, VAlign: lauda.VAlignMiddle,
+})
+```
+
+`X` and `Y` place it exactly, from the column and the paragraph or, with `FromPage`, from
+the corner of the sheet. The image is not made paler: give a faded one for a watermark.
+
 - Without a size the picture keeps its pixel size, reduced to fit the page.
 - With only `Width` or `Height` the proportion is kept. With both, it fits inside that box;
   set `Stretch` to use the exact size.

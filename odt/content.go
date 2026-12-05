@@ -153,7 +153,7 @@ func (d *Document) newName(prefix string) string {
 // The prefix of the automatic style names of each family.
 var familyPrefixes = map[string]string{
 	"paragraph": "LP", "text": "LT", "table": "LTab", "table-column": "LCol",
-	"table-row": "LRow", "table-cell": "LCell",
+	"table-row": "LRow", "table-cell": "LCell", "graphic": "LG",
 }
 
 // auto returns an automatic style with these properties, writing it only once.

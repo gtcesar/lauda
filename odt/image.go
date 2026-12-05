@@ -12,7 +12,10 @@ import (
 	"github.com/gtcesar/lauda/internal/xmltree"
 )
 
-type extent struct{ width, height lauda.Length }
+type extent struct {
+	width, height lauda.Length
+	place         lauda.ImageStyle // where a floating image goes
+}
 
 func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Picture, extent, error) {
 	picture, err := document.ReadPicture(data)
@@ -20,7 +23,7 @@ func (d *Document) picture(data []byte, style lauda.ImageStyle) (document.Pictur
 		return picture, extent{}, err
 	}
 	width, height, err := picture.Size(style, d.lastColumnWidth())
-	return picture, extent{width, height}, err
+	return picture, extent{width, height, style}, err
 }
 
 // store puts the image in the package once and returns its path.
@@ -60,7 +63,52 @@ func (b *builder) frame(picture document.Picture, size extent) (*xmltree.Node, e
 		"svg:width", centimetres(size.width), "svg:height", centimetres(size.height))
 	frame.Append(b.el("draw:image", "xlink:href", name, "xlink:type", "simple",
 		"xlink:show", "embed", "xlink:actuate", "onLoad"))
+	if size.place.Wrap != lauda.WrapInline {
+		b.float(frame, size.place)
+	}
 	return frame, nil
+}
+
+// float takes a frame out of the line and puts it where asked.
+func (b *builder) float(frame *xmltree.Node, place lauda.ImageStyle) {
+	from := "paragraph"
+	if place.FromPage {
+		from = "page"
+	}
+	props := b.el("style:graphic-properties", "style:horizontal-rel", from, "style:vertical-rel", from)
+
+	if value, ok := map[lauda.Align]string{lauda.AlignLeft: "left", lauda.AlignCenter: "center", lauda.AlignRight: "right"}[place.Align]; ok {
+		props.SetAttr("style:horizontal-pos", value)
+	} else {
+		props.SetAttr("style:horizontal-pos", "from-left")
+		frame.SetAttr("svg:x", centimetres(place.X))
+	}
+	if value, ok := map[lauda.VAlign]string{lauda.VAlignTop: "top", lauda.VAlignMiddle: "middle", lauda.VAlignBottom: "bottom"}[place.VAlign]; ok {
+		props.SetAttr("style:vertical-pos", value)
+	} else {
+		props.SetAttr("style:vertical-pos", "from-top")
+		frame.SetAttr("svg:y", centimetres(place.Y))
+	}
+
+	switch place.Wrap {
+	case lauda.WrapSquare:
+		props.SetAttr("style:wrap", "parallel")
+		props.SetAttr("style:number-wrapped-paragraphs", "no-limit")
+		beside := centimetres(lauda.Cm(0.32))
+		props.SetAttr("fo:margin-left", beside)
+		props.SetAttr("fo:margin-right", beside)
+	case lauda.WrapTopBottom:
+		props.SetAttr("style:wrap", "none")
+	default:
+		through := "foreground"
+		if place.Wrap == lauda.WrapBehind {
+			through = "background"
+		}
+		props.SetAttr("style:wrap", "run-through")
+		props.SetAttr("style:run-through", through)
+	}
+	frame.SetAttr("text:anchor-type", "paragraph")
+	frame.SetAttr("draw:style-name", b.auto("graphic", "", []*xmltree.Node{props}))
 }
 
 // AddImage appends an image to the line. A problem is reported on Save.

@@ -18,6 +18,8 @@
   indent of each depth. `ListStyle` can no longer be compared with `==`.
 - `TableStyle.FixedLayout` and, for `.docx`, `TableStyle.Style`; `RowStyle.ExactHeight`;
   `CellStyle.Direction`.
+- Floating images: `ImageStyle` has `Wrap`, `X`, `Y`, `FromPage`, `Align` and `VAlign`. An
+  image behind the text of a header is a watermark.
 - `docx.Document.SetUpdateFields` asks Word to update the fields when opening.
 
 ## 0.21.0 — 2026-12-05

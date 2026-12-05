@@ -48,6 +48,10 @@ func everything(t *testing.T, doc lauda.Editor) {
 		Bold: true, SmallCaps: true, DoubleStrike: true, Hidden: true, Color: "000000", LetterSpacing: lauda.Pt(2),
 		Size: 12, UnderlineStyle: lauda.UnderlineDouble, Background: "FFFF00", Position: lauda.Superscript, Language: "en",
 	})
+	for wrap := lauda.WrapSquare; wrap <= lauda.WrapFront; wrap++ {
+		paragraph.AddImage(picture, lauda.ImageStyle{Wrap: wrap, X: lauda.Cm(1), Y: lauda.Cm(1)})
+	}
+	paragraph.AddImage(picture, lauda.ImageStyle{Wrap: lauda.WrapBehind, FromPage: true, Align: lauda.AlignCenter, VAlign: lauda.VAlignBottom})
 	paragraph.AddLink("#mark", "link").AddBookmark("mark").AddPageNumber().AddImage(picture)
 	paragraph.AddComment("Ana").AddText("a comment")
 	paragraph.AddFootnote().AddText("a note")
