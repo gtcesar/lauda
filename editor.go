@@ -23,11 +23,13 @@ type Editor interface {
 	// SetImage replaces every mark ${name} with an image.
 	SetImage(name string, data []byte, style ...ImageStyle) (int, error)
 	// RepeatRow repeats the table row that holds the mark ${mark}, once for
-	// each of times, and calls fill with each copy. Zero removes the row, and
-	// the table if no row is left. It returns how many rows of the template were
-	// repeated. If fill returns an error the content stays as it was; the same
-	// happens, with ErrUnsupported, for a row joined to others by a vertical
-	// merge or holding something that cannot be copied, such as a note.
+	// each of times, and calls fill with each copy. Rows joined by a vertical
+	// merge are one group, repeated as a whole, whichever of them holds the
+	// mark. Zero removes the row, and the table if no row is left. It returns
+	// how many rows or groups of the template were repeated. If fill returns an
+	// error the content stays as it was; the same happens, with ErrUnsupported,
+	// for a group that joins header rows to others or whose rows are kept apart
+	// in the file, and for content that cannot be copied, such as a note.
 	RepeatRow(mark string, times int, fill func(i int, item Fragment) error) (int, error)
 	// RepeatBlock repeats what is between a paragraph ${name} and a paragraph
 	// ${/name}, and removes those two. Zero removes the content too, so it also

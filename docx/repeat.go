@@ -74,22 +74,6 @@ func merged(row *xmltree.Node) (starts, goesOn map[int]bool) {
 	return starts, goesOn
 }
 
-// nextRow is the row that follows in the same table, or nil.
-func nextRow(row *xmltree.Node) *xmltree.Node {
-	table := row.Parent()
-	for table != nil && word(table) != "tbl" {
-		table = table.Parent()
-	}
-	if table == nil {
-		return nil
-	}
-	rows := tableRows(table)
-	if i := slices.Index(rows, row); i >= 0 && i+1 < len(rows) {
-		return rows[i+1]
-	}
-	return nil
-}
-
 // tableRows lists the rows of a table, not those of the tables inside it.
 func tableRows(table *xmltree.Node) []*xmltree.Node {
 	var rows []*xmltree.Node
@@ -106,21 +90,62 @@ func tableRows(table *xmltree.Node) []*xmltree.Node {
 	return rows
 }
 
-func (repeater) CheckRow(row *xmltree.Node) error {
-	joined := fmt.Errorf("%w: row joined to others by a vertical merge", lauda.ErrUnsupported)
-	starts, goesOn := merged(row)
-	if len(goesOn) > 0 {
-		return joined
+// RowGroup is the row and those a vertical merge joins to it.
+func (repeater) RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err error) {
+	table := row.Parent()
+	for table != nil && word(table) != "tbl" {
+		table = table.Parent()
 	}
-	if next := nextRow(row); next != nil {
-		_, below := merged(next)
-		for column := range starts {
-			if below[column] {
-				return joined
-			}
+	if table == nil {
+		return row, row, nil
+	}
+	rows := tableRows(table)
+	at := slices.Index(rows, row)
+	from, to := at, at
+	for from > 0 && joined(rows[from-1], rows[from]) {
+		from--
+	}
+	for to+1 < len(rows) && joined(rows[to], rows[to+1]) {
+		to++
+	}
+	if _, goesOn := merged(rows[from]); len(goesOn) > 0 {
+		return nil, nil, fmt.Errorf("%w: vertical merge without a first cell", lauda.ErrUnsupported)
+	}
+	for _, other := range rows[from : to+1] {
+		// A content control around some rows, for one, keeps them apart.
+		if other.Parent() != rows[from].Parent() {
+			return nil, nil, fmt.Errorf("%w: rows joined by a vertical merge are kept apart", lauda.ErrUnsupported)
+		}
+		if isHeader(other) != isHeader(rows[from]) {
+			return nil, nil, fmt.Errorf("%w: a vertical merge joins header rows to others", lauda.ErrUnsupported)
 		}
 	}
-	return nil
+	return rows[from], rows[to], nil
+}
+
+// joined reports whether a vertical merge goes from one row to the next.
+func joined(above, below *xmltree.Node) bool {
+	starts, goesOn := merged(above)
+	_, next := merged(below)
+	for column := range next {
+		if starts[column] || goesOn[column] {
+			return true
+		}
+	}
+	return false
+}
+
+// isHeader reports a row repeated at the top of every page.
+func isHeader(row *xmltree.Node) bool {
+	header := childNamed(childNamed(row, "trPr"), "tblHeader")
+	if header == nil {
+		return false
+	}
+	switch attribute(header, "val") {
+	case "0", "false", "off":
+		return false
+	}
+	return true
 }
 
 // Elements that a copy would repeat but that must exist only once.

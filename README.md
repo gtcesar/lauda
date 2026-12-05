@@ -168,6 +168,11 @@ doc.RepeatBlock("annex", 1, nil)          // keeps it and removes only the two m
 
 - `RepeatRow` repeats every row that holds the mark; with nested tables, the innermost one.
   Zero removes the row, and the table if no row is left.
+- Rows joined by a vertical merge are one group, repeated as a whole, whichever of them
+  holds the mark. This is how an item takes two or more rows, with its name in a cell that
+  covers them all. The `Fragment` reaches every row of the group.
+- So, if a merged cell covers a whole table with no header rows, the whole table is
+  repeated.
 - A `Fragment` is one copy. It has `SetValue`, `SetValues`, `SetInline`, `SetImage`,
   `SetBlock`, `RepeatRow` and `RepeatBlock`, so repetitions can be nested.
 - If `fill` returns an error, the content stays as it was. A picture it had already added
@@ -175,9 +180,10 @@ doc.RepeatBlock("annex", 1, nil)          // keeps it and removes only the two m
 - A mark that `fill` leaves empty stays in every copy. Fill the values of the whole document
   **before** repeating, so that a value of an item that looks like a mark is not filled.
 - Bookmarks stay in the first copy only.
-- Not supported, with `ErrUnsupported` and nothing changed: a row joined to others by a
-  vertical merge, and content holding a note, a comment, a tracked change, the end of a
-  section, or half of a field or bookmark.
+- Not supported, with `ErrUnsupported` and nothing changed: a vertical merge that joins
+  header rows to others, or rows that are kept apart in the file, and content holding a
+  note, a comment, a tracked change, the end of a section, or half of a field or bookmark.
+- A merged cell does not grow with the copies: each copy has its own.
 
 ## 🧱 Write a document
 
@@ -438,8 +444,8 @@ there, and in the desktop Word, is still to be done.
 What is planned before 1.0, roughly in this order. The list may change.
 
 - [ ] **Microsoft Word**: finish the check and fix what it shows
-- [ ] **Templates**: repeating rows joined by a vertical merge (repeating rows and blocks,
-  and formatted text in the middle of a line, are done)
+- [ ] **Templates**: a merged cell that grows with a repeated list (repeating rows and
+  blocks, merged rows included, and formatted text in the middle of a line are done)
 - [ ] **Editing**: walk through the paragraphs and tables of an existing document, change,
   insert and delete them; document properties
 - [ ] **Formatting**: superscript, subscript and highlight, tab stops, borders and shading,

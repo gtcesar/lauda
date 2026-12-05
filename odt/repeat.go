@@ -86,22 +86,41 @@ func spannedRows(row *xmltree.Node) int {
 	return most
 }
 
-func (repeater) CheckRow(row *xmltree.Node) error {
-	if number(row, "table:number-rows-repeated") > 1 {
-		return fmt.Errorf("%w: row already written as repeated", lauda.ErrUnsupported)
+// RowGroup is the row and those a cell spanning several rows joins to it.
+func (repeater) RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err error) {
+	rows := []*xmltree.Node{row}
+	if table := tableOf(row); table != nil {
+		rows = tableRows(table)
 	}
-	joined := fmt.Errorf("%w: row joined to others by a vertical merge", lauda.ErrUnsupported)
-	if spannedRows(row) > 1 {
-		return joined
-	}
-	rows := tableRows(tableOf(row))
 	at := slices.Index(rows, row)
-	for i := range max(at, 0) {
-		if spannedRows(rows[i]) > at-i {
-			return joined
+	from, to := at, at
+	// reach is the last row a cell of row i covers.
+	reach := func(i int) int { return min(i+spannedRows(rows[i]), len(rows)) - 1 }
+	// The group grows until no cell crosses one of its limits.
+	for grown := true; grown; {
+		grown = false
+		for i := range from {
+			if reach(i) >= from {
+				from, grown = i, true
+				break
+			}
+		}
+		for i := from; i <= to; i++ {
+			if reach(i) > to {
+				to, grown = reach(i), true
+			}
 		}
 	}
-	return nil
+	for _, other := range rows[from : to+1] {
+		if number(other, "table:number-rows-repeated") > 1 {
+			return nil, nil, fmt.Errorf("%w: row already written as repeated", lauda.ErrUnsupported)
+		}
+		// Header rows and groups of rows have elements of their own.
+		if other.Parent() != rows[from].Parent() {
+			return nil, nil, fmt.Errorf("%w: rows joined by a vertical merge are kept apart", lauda.ErrUnsupported)
+		}
+	}
+	return rows[from], rows[to], nil
 }
 
 func (r repeater) CheckRepeated(nodes []*xmltree.Node) error {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `RepeatRow` repeats rows joined by a vertical merge: the group is repeated as a whole. It
+  used to return `ErrUnsupported`. Still refused: a merge that joins header rows to others,
+  or rows kept apart in the file. `.docx` and `.odt`.
+
 ## 0.13.0 — 2026-12-05
 
 ### Added

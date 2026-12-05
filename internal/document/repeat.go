@@ -82,8 +82,10 @@ type Repeater interface {
 	SetInlineIn(scope *Scope, name string, build func(lauda.Paragraph)) (int, error)
 	// IsRow reports whether a node is a table row.
 	IsRow(node *xmltree.Node) bool
-	// CheckRow refuses a row that cannot be repeated alone.
-	CheckRow(row *xmltree.Node) error
+	// RowGroup returns the first and the last of the rows that are repeated
+	// together with this one: itself, or those a vertical merge joins to it.
+	// Both have the same parent.
+	RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err error)
 	// CheckRepeated refuses content that cannot be copied.
 	CheckRepeated(nodes []*xmltree.Node) error
 	// CheckMarker refuses a paragraph of a block mark that cannot be removed.
@@ -134,11 +136,16 @@ func (b *Base) RepeatRow(format Repeater, scope *Scope, name string, times int, 
 			if row == nil || seen[row] || !scope.holds(row) {
 				continue
 			}
-			seen[row] = true
-			if err := format.CheckRow(row); err != nil {
+			first, last, err := format.RowGroup(row)
+			if err != nil {
 				return 0, err
 			}
-			places = append(places, place{part: s.name, original: []*xmltree.Node{row}, duplicate: p.duplicate})
+			siblings := first.Parent().Children()
+			group := slices.Clone(siblings[slices.Index(siblings, first) : slices.Index(siblings, last)+1])
+			for _, node := range group {
+				seen[node] = true // one place, however many rows hold the mark
+			}
+			places = append(places, place{part: s.name, original: group, duplicate: p.duplicate})
 		}
 	}
 	// A row of a table inside a repeated row goes with the outer one.

@@ -231,8 +231,9 @@ func TestRepeatRefusals(t *testing.T) {
 	for name, doc := range blankEditors(t) {
 		t.Run(name, func(t *testing.T) {
 			body := template(t, doc)
+			// A merge that joins a header row to a row of content.
 			table := body.AddTable()
-			row := table.AddRow()
+			row := table.AddRow(lauda.RowStyle{Header: true})
 			row.AddCell(lauda.Cm(3), lauda.CellStyle{RowSpan: 2}).AddText("${top}")
 			row.AddCell(lauda.Cm(3)).AddText("a")
 			table.AddRow().AddCell(lauda.Cm(3)).AddText("${below}")
