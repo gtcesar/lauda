@@ -110,15 +110,9 @@ func outlineLevel(paragraph *xmltree.Node, styles map[string]styleEntry) int {
 
 // headings lists the headings of the body in reading order.
 func (d *Document) headings(from, to int) ([]heading, error) {
-	list, err := d.styleList()
+	styles, err := d.paragraphStyles()
 	if err != nil {
 		return nil, err
-	}
-	styles := map[string]styleEntry{}
-	for _, s := range list {
-		if !s.Character {
-			styles[s.ID] = s
-		}
 	}
 	tree, err := d.core.Tree(d.mainPart)
 	if err != nil {
@@ -159,10 +153,16 @@ func (b *builder) anchor(paragraph *xmltree.Node) (string, error) {
 			return "", err
 		}
 	}
-	name := ""
-	for n := 1; name == "" || b.doc.bookmarks[strings.ToLower(name)]; n++ {
+	// The first number that is free. No number below the last one found became
+	// free since the bookmarks were read, so the search goes on from there: a
+	// document of thousands of headings would otherwise count from 1 for each.
+	n := max(b.doc.tocNumber, 1)
+	name := fmt.Sprintf("_Toc%09d", n)
+	for b.doc.bookmarks[strings.ToLower(name)] {
+		n++
 		name = fmt.Sprintf("_Toc%09d", n)
 	}
+	b.doc.tocNumber = n
 	start, end, err := b.bookmark(name)
 	if err != nil {
 		return "", err

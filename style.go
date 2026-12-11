@@ -66,6 +66,11 @@ type ListLevel struct {
 	// Indent is where the text of the items starts, from the margin; zero keeps
 	// 1.27 cm for each depth.
 	Indent Length
+	// Hanging is the room the symbol or the number has to the left of the text;
+	// zero keeps 0.635 cm. A long Pattern, such as "Chapter %", needs more: a
+	// number that does not fit pushes the text of its item further right than
+	// Indent. It cannot be more than the indent.
+	Hanging Length
 }
 
 // List receives items. Each list counts on its own.

@@ -60,6 +60,7 @@ func (n *Node) Rename(name string) {
 	}
 	n.name = ParseName(name)
 	n.rawStart, n.rawEnd, n.selfClosing = nil, nil, false
+	n.changed()
 }
 
 // Remove takes the node out of its parent. Its children go with it.
@@ -68,7 +69,9 @@ func (n *Node) Remove() {
 		return
 	}
 	i := n.index()
+	n.parent.own()
 	n.parent.children = slices.Delete(n.parent.children, i, i+1)
+	n.parent.stamp++
 	n.parent = nil
 }
 
@@ -76,7 +79,7 @@ func (n *Node) Remove() {
 // because they are never modified in place.
 func (n *Node) Clone() *Node {
 	copied := *n
-	copied.parent = nil
+	copied.parent, copied.lent, copied.found = nil, false, nil
 	copied.attrs = append([]Attr(nil), n.attrs...)
 	copied.children = make([]*Node, len(n.children))
 	for i, child := range n.children {
@@ -119,14 +122,32 @@ func (n *Node) FindAll(name string) []*Node {
 	return found
 }
 
-// index is the position of n among its siblings.
+// index is the position of n among its siblings. The search starts where the
+// node was the last time and goes outwards, since it rarely moves far: a table
+// of thousands of rows would otherwise be read from the start for each row.
 func (n *Node) index() int {
-	for i, sibling := range n.parent.children {
-		if sibling == n {
-			return i
+	siblings := n.parent.children
+	start := max(min(n.at, len(siblings)-1), 0)
+	for before, after := start, start+1; before >= 0 || after < len(siblings); before, after = before-1, after+1 {
+		if before >= 0 && siblings[before] == n {
+			n.at = before
+			return before
+		}
+		if after < len(siblings) && siblings[after] == n {
+			n.at = after
+			return after
 		}
 	}
 	return -1
+}
+
+// Index is the position of the node among the children of its parent, or -1
+// if it has no parent.
+func (n *Node) Index() int {
+	if n.parent == nil {
+		return -1
+	}
+	return n.index()
 }
 
 // insertAt is the only place that adds children.
@@ -145,6 +166,8 @@ func (n *Node) insertAt(i int, node *Node) {
 		i--
 	}
 	node.Remove()
-	node.parent = n
+	n.own()
+	node.parent, node.at = n, i
 	n.children = slices.Insert(n.children, i, node)
+	n.stamp++
 }

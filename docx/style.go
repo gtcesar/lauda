@@ -28,6 +28,7 @@ var textOrder = strings.Fields(`rStyle rFonts b bCs i iCs caps smallCaps strike 
 type styleEntry struct {
 	lauda.StyleInfo
 	node      *xmltree.Node
+	stamp     uint64 // of the node when this was read
 	isDefault bool
 }
 
@@ -68,8 +69,15 @@ func (d *Document) styleList() ([]styleEntry, error) {
 	if err != nil {
 		return nil, err
 	}
+	// The list made before is good until a style comes, goes or changes. A long
+	// document asks for it once for each paragraph.
+	root := tree.Root()
+	if kept := &d.listed; kept.from == root && kept.stamp == root.Stamp() &&
+		!slices.ContainsFunc(kept.list, func(s styleEntry) bool { return s.node.Stamp() != s.stamp }) {
+		return kept.list, nil
+	}
 	var list []styleEntry
-	for _, node := range tree.Root().Children() {
+	for _, node := range root.Children() {
 		if word(node) != "style" {
 			continue
 		}
@@ -77,7 +85,7 @@ func (d *Document) styleList() ([]styleEntry, error) {
 		if kind != "" && kind != "paragraph" && kind != "character" {
 			continue // table and numbering styles
 		}
-		entry := styleEntry{node: node}
+		entry := styleEntry{node: node, stamp: node.Stamp()}
 		entry.ID = attribute(node, "styleId")
 		entry.Name = attribute(childNamed(node, "name"), "val")
 		entry.Character = kind == "character"
@@ -85,17 +93,30 @@ func (d *Document) styleList() ([]styleEntry, error) {
 		entry.isDefault = value == "1" || value == "true" || value == "on"
 		list = append(list, entry)
 	}
+	paragraphs := map[string]styleEntry{}
+	for _, s := range list {
+		if !s.Character {
+			paragraphs[s.ID] = s
+		}
+	}
+	d.listed.from, d.listed.stamp, d.listed.list, d.listed.paragraphs = root, root.Stamp(), list, paragraphs
 	return list, nil
+}
+
+// paragraphStyles is the paragraph styles of styleList by their id. It is not
+// to be changed.
+func (d *Document) paragraphStyles() (map[string]styleEntry, error) {
+	if _, err := d.styleList(); err != nil {
+		return nil, err
+	}
+	return d.listed.paragraphs, nil
 }
 
 // attribute reads an attribute by its local name; "" if the node has none.
 func attribute(node *xmltree.Node, name string) string {
 	if node != nil {
-		for _, a := range node.Attrs() {
-			if a.Name.Local == name && a.Name.Prefix != "xmlns" {
-				return a.Value
-			}
-		}
+		value, _ := node.AttrLocal(name)
+		return value
 	}
 	return ""
 }

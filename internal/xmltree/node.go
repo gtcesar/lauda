@@ -6,7 +6,9 @@
 package xmltree
 
 import (
+	"iter"
 	"maps"
+	"slices"
 	"strings"
 )
 
@@ -62,6 +64,75 @@ type Node struct {
 	rawStart    []byte // original bytes of the opening tag (or the whole node, if not an element)
 	rawEnd      []byte // original bytes of the closing tag
 	selfClosing bool   // came as <a/>
+
+	lent bool // Children gave the child list away: copy it before changing it
+	at   int  // where the node was among its siblings the last time it was looked for
+
+	// stamp changes whenever the list of children, or the name or the attributes
+	// of one of them, changes: what ChildWith keeps is only good for one stamp.
+	stamp uint64
+	found *childIndex
+}
+
+// childIndex is what ChildWith remembers of a node with many children.
+type childIndex struct {
+	stamp     uint64
+	attribute Name
+	first     map[childKey]*Node
+}
+
+type childKey struct {
+	element Name
+	value   string
+}
+
+// Below this, looking at each child is as fast as remembering them.
+const indexFrom = 32
+
+// ChildWith returns the first child element with this name whose attribute has
+// this value, or nil. A node with many children, such as the list of styles of
+// a long document, is read once and remembered until something in it changes.
+func (n *Node) ChildWith(element, attribute, value string) *Node {
+	key := childKey{ParseName(element), value}
+	want := ParseName(attribute)
+	if len(n.children) < indexFrom {
+		for _, child := range n.children {
+			if child.kind == ElementKind && child.name == key.element {
+				if got, ok := child.attr(want); ok && got == value {
+					return child
+				}
+			}
+		}
+		return nil
+	}
+	if n.found == nil || n.found.stamp != n.stamp || n.found.attribute != want {
+		first := make(map[childKey]*Node, len(n.children))
+		for _, child := range n.children {
+			if child.kind != ElementKind {
+				continue
+			}
+			if got, ok := child.attr(want); ok {
+				if at := (childKey{child.name, got}); first[at] == nil {
+					first[at] = child
+				}
+			}
+		}
+		n.found = &childIndex{stamp: n.stamp, attribute: want, first: first}
+	}
+	return n.found.first[key]
+}
+
+// Stamp is a number that changes whenever a child comes or goes, or the name or
+// an attribute of one changes. What was worked out from them is good while the
+// stamp is the same.
+func (n *Node) Stamp() uint64 { return n.stamp }
+
+// changed tells the parent that the name or the attributes of this child are
+// not what they were.
+func (n *Node) changed() {
+	if n.parent != nil {
+		n.parent.stamp++
+	}
 }
 
 // NewElement creates a new element, for example NewElement("w:p").
@@ -89,10 +160,56 @@ func (n *Node) Is(name string) bool {
 	return n.kind == ElementKind && n.name == ParseName(name)
 }
 
-// Children returns a copy of the child list, so that nodes can be removed
-// while looping over the result.
+// Children returns the child list as it is now, so that nodes can be removed
+// while looping over the result. The list must not be changed: it is the one
+// of the node until the node changes, which then makes a copy for itself.
 func (n *Node) Children() []*Node {
-	return append([]*Node(nil), n.children...)
+	if len(n.children) == 0 {
+		return nil
+	}
+	n.lent = true
+	return n.children[:len(n.children):len(n.children)]
+}
+
+// Each goes through the children without copying the list, for loops that only
+// look: nothing may be added to the node or taken from it before the loop ends.
+func (n *Node) Each() iter.Seq[*Node] {
+	return func(yield func(*Node) bool) {
+		for _, child := range n.children {
+			if !yield(child) {
+				return
+			}
+		}
+	}
+}
+
+// Backward is Each from the last child to the first.
+func (n *Node) Backward() iter.Seq[*Node] {
+	return func(yield func(*Node) bool) {
+		for i := len(n.children) - 1; i >= 0; i-- {
+			if !yield(n.children[i]) {
+				return
+			}
+		}
+	}
+}
+
+// ChildrenBetween returns a copy of the children from one position up to, and
+// not including, another; nil if there is none.
+func (n *Node) ChildrenBetween(from, to int) []*Node {
+	from, to = max(from, 0), min(to, len(n.children))
+	if from >= to {
+		return nil
+	}
+	return slices.Clone(n.children[from:to])
+}
+
+// own makes the child list safe to change: a list given away by Children stays
+// with whoever got it.
+func (n *Node) own() {
+	if n.lent {
+		n.children, n.lent = slices.Clone(n.children), false
+	}
 }
 
 // Attrs returns a copy of the attributes.
@@ -102,9 +219,23 @@ func (n *Node) Attrs() []Attr {
 
 // Attr looks up an attribute by the name written in the file ("w:val").
 func (n *Node) Attr(name string) (string, bool) {
-	want := ParseName(name)
+	return n.attr(ParseName(name))
+}
+
+func (n *Node) attr(want Name) (string, bool) {
 	for _, a := range n.attrs {
 		if a.Name == want {
+			return a.Value, true
+		}
+	}
+	return "", false
+}
+
+// AttrLocal looks up an attribute by its name without the prefix, whatever the
+// prefix is; a namespace declaration is not one.
+func (n *Node) AttrLocal(local string) (string, bool) {
+	for _, a := range n.attrs {
+		if a.Name.Local == local && a.Name.Prefix != "xmlns" {
 			return a.Value, true
 		}
 	}
@@ -193,6 +324,7 @@ func (n *Node) canonical(prefixes, scope map[string]string) {
 	if want, found := other(n.name.Prefix); found && n.name.Prefix != "" {
 		n.name.Prefix = want
 		n.rawStart, n.rawEnd, n.selfClosing = nil, nil, false
+		n.changed()
 	}
 	for i, a := range n.attrs {
 		if a.Name.Prefix == "" || a.Name.Prefix == "xmlns" {
@@ -250,7 +382,8 @@ func (n *Node) SetText(text string) {
 	for _, child := range n.children {
 		child.parent = nil
 	}
-	n.children = nil
+	n.children, n.lent = nil, false
+	n.stamp++
 	if text != "" {
 		n.Append(NewText(text))
 	}
@@ -274,4 +407,5 @@ func (n *Node) Namespace() string {
 // touch marks the opening tag of the element as changed.
 func (n *Node) touch() {
 	n.rawStart = nil
+	n.changed()
 }

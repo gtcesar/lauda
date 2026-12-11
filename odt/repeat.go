@@ -93,6 +93,10 @@ func (repeater) RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err erro
 		rows = tableRows(table)
 	}
 	at := slices.Index(rows, row)
+	if at < 0 {
+		// A row inside another one, with no table between them.
+		return nil, nil, fmt.Errorf("%w: row out of place in its table", lauda.ErrUnsupported)
+	}
 	from, to := at, at
 	// reach is the last row a cell of row i covers.
 	reach := func(i int) int { return min(i+spannedRows(rows[i]), len(rows)) - 1 }

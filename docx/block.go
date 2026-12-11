@@ -216,7 +216,7 @@ func childNamed(node *xmltree.Node, name string) *xmltree.Node {
 	if node == nil {
 		return nil
 	}
-	for _, child := range node.Children() {
+	for child := range node.Each() {
 		if child.Kind() == xmltree.ElementKind && child.Name().Local == name {
 			return child
 		}

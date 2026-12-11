@@ -63,7 +63,7 @@ func TestTableStyleByName(t *testing.T) {
 }
 
 var outlineList = lauda.ListStyle{Kind: lauda.Numbers, Levels: []lauda.ListLevel{
-	{Pattern: "Art. %", Format: lauda.FormatUpperRoman, Start: 3},
+	{Pattern: "Art. %", Format: lauda.FormatUpperRoman, Start: 3, Indent: lauda.Cm(2), Hanging: lauda.Cm(1.5)},
 	{Format: lauda.FormatDecimal, Parents: true, Pattern: "(%)", Indent: lauda.Cm(3)},
 	{Bullet: "–"},
 }}
@@ -72,6 +72,8 @@ func TestListLevels(t *testing.T) {
 	wanted := map[lauda.Format][]string{
 		lauda.DOCX: {
 			`<w:start w:val="3"/><w:numFmt w:val="upperRoman"/><w:lvlText w:val="Art. %1"/>`,
+			// The room asked for the number, and the usual one.
+			`<w:ind w:left="1134" w:hanging="850"/>`,
 			`<w:numFmt w:val="decimal"/><w:lvlText w:val="(%1.%2)"/>`, `<w:ind w:left="1701" w:hanging="360"/>`,
 			`<w:numFmt w:val="bullet"/><w:lvlText w:val="–"/>`,
 			// The fourth level follows the kind of the list.
@@ -80,7 +82,8 @@ func TestListLevels(t *testing.T) {
 		lauda.ODT: {
 			`style:num-format="I" style:num-prefix="Art. " text:start-value="3"`,
 			`style:num-format="1" style:num-prefix="(" style:num-suffix=")" text:display-levels="2"`,
-			`fo:margin-left="3cm"`, `text:bullet-char="–"`,
+			`fo:text-indent="-1.5cm" fo:margin-left="2cm"`,
+			`fo:text-indent="-0.635cm" fo:margin-left="3cm"`, `text:bullet-char="–"`,
 		},
 	}
 	for name, doc := range blankEditors(t) {
@@ -115,6 +118,9 @@ func TestTablesAndListsRefused(t *testing.T) {
 		"two places":     level(lauda.ListLevel{Pattern: "%%"}),
 		"format":         level(lauda.ListLevel{Format: 9}),
 		"indent":         level(lauda.ListLevel{Indent: -1}),
+		"hanging":        level(lauda.ListLevel{Hanging: -1}),
+		"out of margin":  level(lauda.ListLevel{Indent: lauda.Cm(1), Hanging: lauda.Cm(1.5)}),
+		"out of usual":   level(lauda.ListLevel{Hanging: lauda.Cm(1.5)}),
 		"ten levels": func(c lauda.Container) {
 			c.AddList(lauda.ListStyle{Levels: make([]lauda.ListLevel, 10)}).AddItem().AddText("x")
 		},

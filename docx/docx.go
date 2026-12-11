@@ -29,6 +29,16 @@ type Document struct {
 
 	bookmarks  map[string]bool // names of the bookmarks; nil before looking
 	bookmarkID int             // last id used by a bookmark
+	tocNumber  int             // last number tried for the bookmark of a heading
+
+	// The styles as last listed, good while their element and each of them
+	// have the stamps they had.
+	listed struct {
+		from       *xmltree.Node
+		stamp      uint64
+		list       []styleEntry
+		paragraphs map[string]styleEntry
+	}
 }
 
 // shared is an alias so that the embedded field is private.

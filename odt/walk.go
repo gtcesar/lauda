@@ -3,6 +3,7 @@ package odt
 // Walking through what a document already has.
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -61,12 +62,26 @@ func attributeOf(node *xmltree.Node, local string) string {
 func (p *paragraph) Style() string {
 	name := attributeOf(p.node, "style-name")
 	// A style made for formatting applied by hand stands for its parent.
-	for _, style := range childrenOf(childElement(p.root, "office:automatic-styles")) {
-		if own, _ := style.Attr("style:name"); style.Is("style:style") && own == name {
-			if family, _ := style.Attr("style:family"); family == "paragraph" {
-				name, _ = style.Attr("style:parent-style-name")
-				break
+	automatic := childElement(p.root, "office:automatic-styles")
+	paragraphStyle := func(style *xmltree.Node) bool {
+		own, _ := style.Attr("style:name")
+		family, _ := style.Attr("style:family")
+		return style.Is("style:style") && own == name && family == "paragraph"
+	}
+	if first := namedChild(automatic, "style:style", name); first != nil {
+		// Styles of other families may have the same name: the one of this
+		// paragraph is looked for among them only if the first is not it.
+		style := first
+		if !paragraphStyle(first) {
+			all := childrenOf(automatic)
+			if i := slices.IndexFunc(all, paragraphStyle); i >= 0 {
+				style = all[i]
+			} else {
+				style = nil
 			}
+		}
+		if style != nil {
+			name, _ = style.Attr("style:parent-style-name")
 		}
 	}
 	if name == "" {

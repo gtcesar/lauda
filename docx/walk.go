@@ -120,15 +120,9 @@ func (p *paragraph) Style() string {
 
 // HeadingLevel returns the outline level, from the paragraph or its style.
 func (p *paragraph) HeadingLevel() int {
-	list, err := p.doc.styleList()
+	styles, err := p.doc.paragraphStyles()
 	if err != nil {
 		return 0
-	}
-	styles := map[string]styleEntry{}
-	for _, s := range list {
-		if !s.Character {
-			styles[s.ID] = s
-		}
 	}
 	return outlineLevel(p.node, styles)
 }

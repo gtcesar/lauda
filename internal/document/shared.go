@@ -300,13 +300,15 @@ func CheckList(style lauda.ListStyle) error {
 	if len(style.Levels) > listDepths {
 		return refuse("list of %d levels", len(style.Levels))
 	}
-	for _, level := range style.Levels {
+	for depth, level := range style.Levels {
 		numbered := level.Format != lauda.FormatDefault || level.Pattern != "" || level.Parents || level.Start != 0
 		switch {
 		case level.Format < lauda.FormatDefault || level.Format > lauda.FormatUpperLetter:
 			return refuse("number format %d", level.Format)
-		case level.Start < 0 || level.Indent < 0:
-			return refuse("negative start or indent of a list level")
+		case level.Start < 0 || level.Indent < 0 || level.Hanging < 0:
+			return refuse("negative start, indent or hanging of a list level")
+		case level.Hanging > cmp.Or(level.Indent, defaultIndent(depth)):
+			return refuse("hanging of a list level larger than its indent")
 		case level.Bullet != "" && (numbered || utf8.RuneCountInString(level.Bullet) != 1):
 			return refuse("bullet %q: one character, in a level without numbers", level.Bullet)
 		case level.Pattern != "" && strings.Count(level.Pattern, "%") != 1:
@@ -339,18 +341,18 @@ var (
 	numbers = [3]lauda.NumberFormat{lauda.FormatDecimal, lauda.FormatLowerLetter, lauda.FormatLowerRoman}
 )
 
+// defaultIndent is where the text of a depth starts when no indent is asked.
+func defaultIndent(depth int) lauda.Length { return lauda.Inch(0.5 * float64(depth+1)) }
+
 // Level is the depth, from 0, of a list already checked.
 func Level(style lauda.ListStyle, depth int) ListLevel {
 	var asked lauda.ListLevel
 	if depth < len(style.Levels) {
 		asked = style.Levels[depth]
 	}
-	level := ListLevel{Indent: asked.Indent, Start: 1}
-	if level.Indent == 0 {
-		level.Indent = lauda.Inch(0.5 * float64(depth+1))
-	}
+	level := ListLevel{Indent: cmp.Or(asked.Indent, defaultIndent(depth)), Start: 1}
 	// A quarter of an inch, but never out of the margin.
-	level.Hanging = min(lauda.Inch(0.25), level.Indent)
+	level.Hanging = cmp.Or(asked.Hanging, min(lauda.Inch(0.25), level.Indent))
 	numbered := asked.Format != lauda.FormatDefault || asked.Pattern != "" || asked.Parents || asked.Start != 0
 	if asked.Bullet != "" || (!numbered && style.Kind == lauda.Bullets) {
 		level.Bullet = cmp.Or(asked.Bullet, bullets[depth%3])

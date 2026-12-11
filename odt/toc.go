@@ -149,10 +149,16 @@ func (b *builder) anchor(heading *xmltree.Node) (string, error) {
 			return "", err
 		}
 	}
-	name := ""
-	for n := 1; name == "" || b.doc.bookmarks[strings.ToLower(name)]; n++ {
+	// The first number that is free. No number below the last one found became
+	// free since the bookmarks were read, so the search goes on from there: a
+	// document of thousands of headings would otherwise count from 1 for each.
+	n := max(b.doc.tocNumber, 1)
+	name := fmt.Sprintf("_Toc%09d", n)
+	for b.doc.bookmarks[strings.ToLower(name)] {
+		n++
 		name = fmt.Sprintf("_Toc%09d", n)
 	}
+	b.doc.tocNumber = n
 	b.doc.bookmarks[strings.ToLower(name)] = true
 	heading.Prepend(b.el("text:bookmark", "text:name", name))
 	b.doc.core.Changed(b.part)

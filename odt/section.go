@@ -94,14 +94,10 @@ func styleAttribute(block *xmltree.Node) (attribute, family string) {
 
 // namedChild finds the element called element whose style:name is name.
 func namedChild(parent *xmltree.Node, element, name string) *xmltree.Node {
-	if parent != nil && name != "" {
-		for _, node := range parent.Children() {
-			if value, _ := node.Attr("style:name"); node.Is(element) && value == name {
-				return node
-			}
-		}
+	if parent == nil || name == "" {
+		return nil
 	}
-	return nil
+	return parent.ChildWith(element, "style:name", name)
 }
 
 // breakOf returns the master page a paragraph or table starts, or "".

@@ -130,17 +130,33 @@ func inHeader(table, row *xmltree.Node) bool {
 	return false
 }
 
+// lastRow is the last row of a table, or nil: the last one tableRows lists,
+// found from the end.
+func lastRow(table *xmltree.Node) *xmltree.Node {
+	for child := range table.Backward() {
+		switch {
+		case child.Is("table:table"): // a table inside this one has its own rows
+		case child.Is("table:table-row"):
+			return child
+		default:
+			if found := lastRow(child); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
 // newRow appends to a table of the document a row like its last one, with its
 // cells empty.
 func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 	node := t.el("table:table-row")
 	result := &row{builder: t.builder, table: t, node: node, existing: true}
-	rows := tableRows(t.node)
-	if len(rows) == 0 {
+	model := lastRow(t.node)
+	if model == nil {
 		t.doc.core.Fail(fmt.Errorf("%w: table without a row to follow", lauda.ErrUnsupported))
 		return result
 	}
-	model := rows[len(rows)-1]
 	if s.Header && !inHeader(t.node, model) {
 		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
 		s.Header = false
@@ -167,7 +183,17 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 	cells, err := cellPositions(model)
 	var origins map[int]origin
 	if err == nil {
-		origins, err = originsAt(rows, len(rows)-1)
+		// The cells of the row itself, which is all there is to read unless one
+		// of its places is covered by a cell of a row above: a long table is
+		// not read whole for each row added to it.
+		origins, err = originsAt([]*xmltree.Node{model}, 0)
+	}
+	for column := range cells {
+		if _, found := origins[column]; err == nil && !found && !cells[column].Is("table:table-cell") {
+			rows := tableRows(t.node)
+			origins, err = originsAt(rows, len(rows)-1)
+			break
+		}
 	}
 	if err != nil {
 		t.doc.core.Fail(err)

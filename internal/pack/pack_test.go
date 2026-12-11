@@ -113,8 +113,17 @@ func TestSetReplacesAndAdds(t *testing.T) {
 	}
 }
 
+// A few megabytes of the same thing are a long table, not an attack.
+func TestRepetitiveContentOpens(t *testing.T) {
+	rows := strings.Repeat("<row><cell/><cell/></row>", 300_000)
+	p := open(t, build(t, file{"a.xml", rows}))
+	if got, err := p.Read("a.xml"); err != nil || len(got) != len(rows) {
+		t.Errorf("read %d bytes, %v; want %d", len(got), err, len(rows))
+	}
+}
+
 func TestRejects(t *testing.T) {
-	big := strings.Repeat("a", 2<<20)
+	big := strings.Repeat("a", 17<<20)
 	tests := map[string]struct {
 		data   []byte
 		limits Limits

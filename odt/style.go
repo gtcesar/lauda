@@ -28,11 +28,17 @@ func (d *Document) styleList() ([]styleEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	var list []styleEntry
 	styles := childElement(tree.Root(), "office:styles")
 	if styles == nil {
 		return nil, nil
 	}
+	// Everything here comes from the attributes of the styles: the list made
+	// before is good until one of them changes. A long document asks for it
+	// once for each paragraph.
+	if kept := d.listed; kept.from == styles && kept.stamp == styles.Stamp() {
+		return kept.list, nil
+	}
+	var list []styleEntry
 	for _, node := range styles.Children() {
 		if !node.Is("style:style") {
 			continue
@@ -52,6 +58,7 @@ func (d *Document) styleList() ([]styleEntry, error) {
 		list = append(list, entry)
 	}
 	inheritLevels(list)
+	d.listed.from, d.listed.stamp, d.listed.list = styles, styles.Stamp(), list
 	return list, nil
 }
 

@@ -49,8 +49,10 @@ func DefaultLimits() Limits {
 	}
 }
 
-// Small parts compress a lot without being a risk; the ratio only applies above this.
-const ratioFloor = 1 << 20
+// Parts that compress a lot are a risk only when they are large: a long table of
+// similar rows reaches hundreds to one in a few megabytes, as the documents this
+// library writes do. The ratio only applies above this.
+const ratioFloor = 16 << 20
 
 func (l Limits) withDefaults() Limits {
 	d := DefaultLimits()

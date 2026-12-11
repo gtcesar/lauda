@@ -101,6 +101,10 @@ func (repeater) RowGroup(row *xmltree.Node) (first, last *xmltree.Node, err erro
 	}
 	rows := tableRows(table)
 	at := slices.Index(rows, row)
+	if at < 0 {
+		// A row inside another one, with no table between them.
+		return nil, nil, fmt.Errorf("%w: row out of place in its table", lauda.ErrUnsupported)
+	}
 	from, to := at, at
 	for from > 0 && joined(rows[from-1], rows[from]) {
 		from--

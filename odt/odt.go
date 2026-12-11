@@ -30,6 +30,14 @@ type Document struct {
 	canonical map[*xmltree.Node]bool  // parts whose prefixes were made one
 	distances map[string]lauda.Length // header distances asked before the header
 	bookmarks map[string]bool         // names of the bookmarks; nil before looking
+	tocNumber int                     // last number tried for the bookmark of a heading
+
+	// The named styles as last listed, good while their element has this stamp.
+	listed struct {
+		from  *xmltree.Node
+		stamp uint64
+		list  []styleEntry
+	}
 }
 
 // shared is an alias so that the embedded field is private.

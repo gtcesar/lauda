@@ -74,7 +74,7 @@ func (d *Document) readBookmarks() error {
 	if err != nil {
 		return err
 	}
-	d.bookmarks = map[string]bool{}
+	d.bookmarks, d.tocNumber = map[string]bool{}, 0
 	for _, part := range stories {
 		tree, err := d.core.Tree(part)
 		if err != nil {

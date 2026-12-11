@@ -24,6 +24,7 @@ var everyTextFormat = []struct {
 	{"spacing", lauda.TextStyle{LetterSpacing: lauda.Pt(-1)}, `<w:spacing w:val="-20"/>`, `fo:letter-spacing="-0.0353cm"`},
 	{"hidden", lauda.TextStyle{Hidden: true}, `<w:vanish/>`, `text:display="none"`},
 	{"language", lauda.TextStyle{Language: "PT-br"}, `<w:lang w:val="pt-BR"/>`, `fo:language="pt" fo:country="BR"`},
+	{"language of a region", lauda.TextStyle{Language: "es-419"}, `<w:lang w:val="es-419"/>`, `fo:language="es" fo:country="419"`},
 }
 
 func TestTextFormats(t *testing.T) {
@@ -94,7 +95,7 @@ func TestTextFormatsInStyles(t *testing.T) {
 					t.Errorf("style %s: missing %s in %s", f.name, want, style)
 				}
 				// The later of two that exclude each other replaced the first.
-				if f.name != "superscript" && f.name != "caps" && !strings.Contains(before, want) {
+				if f.name != "superscript" && f.name != "caps" && f.name != "language" && !strings.Contains(before, want) {
 					t.Errorf("defaults: missing %s in %s", want, before)
 				}
 			}

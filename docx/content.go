@@ -125,7 +125,9 @@ func (c *container) add(block *xmltree.Node) {
 		return
 	}
 	// Looked up every time: a new section changes which element is the last.
-	if c.body {
+	// The one found before is still the one while it is there: a long document
+	// is not read whole for each block added to it.
+	if c.body && (c.before == nil || c.before.Parent() != c.parent) {
 		c.before = childNamed(c.parent, "sectPr")
 	}
 	if c.before != nil {

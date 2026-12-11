@@ -116,21 +116,34 @@ func (b *builder) emptyLike(cell *xmltree.Node) *xmltree.Node {
 	return paragraph
 }
 
+// lastRow is the last row of a table that is not a tracked deletion, or nil. It
+// is the last one tableRows lists, found from the end.
+func lastRow(table *xmltree.Node) *xmltree.Node {
+	for child := range table.Backward() {
+		switch {
+		case word(child) == "tbl": // a table inside this one has its own rows
+		case word(child) == "tr":
+			if !tracked(child, "trPr", "del", "moveFrom") {
+				return child
+			}
+		default:
+			if found := lastRow(child); found != nil {
+				return found
+			}
+		}
+	}
+	return nil
+}
+
 // newRow appends to a table of the document a row like its last one, with its
 // cells empty.
 func (t *table) newRow(s lauda.RowStyle) lauda.Row {
-	var rows []*xmltree.Node
-	for _, node := range tableRows(t.node) {
-		if !tracked(node, "trPr", "del", "moveFrom") {
-			rows = append(rows, node)
-		}
-	}
 	node := t.el("tr")
-	if len(rows) == 0 {
+	model := lastRow(t.node)
+	if model == nil {
 		t.doc.core.Fail(fmt.Errorf("%w: table without a row to follow", lauda.ErrUnsupported))
 		return &row{builder: t.builder, table: t, node: node, existing: true}
 	}
-	model := rows[len(rows)-1]
 	if s.Header && !isHeader(model) {
 		t.doc.core.Fail(fmt.Errorf("%w: a header row after the others", lauda.ErrUnsupported))
 		s.Header = false
@@ -159,10 +172,15 @@ func (t *table) newRow(s lauda.RowStyle) lauda.Row {
 	}
 	appendIfFilled(node, props)
 
-	all := tableRows(t.node)
+	// The rows above are only read for a merge that comes from them: a long
+	// table is not listed for each row added to it.
+	var all []*xmltree.Node
 	for _, cell := range rowCells(model) {
 		// A continuation is empty: what it looks like is in the first cell.
 		source := cell.node
+		if cell.merge == "continue" && all == nil {
+			all = tableRows(t.node)
+		}
 		for at := slices.Index(all, model) - 1; cell.merge == "continue" && at >= 0; at-- {
 			above, ok := cellAt(all[at], cell.column)
 			if !ok || above.merge == "" {

@@ -30,12 +30,10 @@ func (s *Scope) nodes() []*xmltree.Node {
 	if parent == nil {
 		return nil
 	}
-	siblings := parent.Children()
-	from, to := slices.Index(siblings, s.begin), slices.Index(siblings, s.end)
-	if from < 0 || to <= from {
+	if s.end.Parent() != parent {
 		return nil
 	}
-	return siblings[from+1 : to]
+	return parent.ChildrenBetween(s.begin.Index()+1, s.end.Index())
 }
 
 // holds reports whether the node is one of the scope or inside one.
@@ -226,7 +224,8 @@ func (b *Base) repeat(format Repeater, places []place, times int, fill func(int,
 	done := false
 	// A defer also runs if fill panics: the markers never stay in the tree.
 	defer func() {
-		for _, scope := range scopes {
+		// From the last one: taking a node out costs what comes after it.
+		for _, scope := range slices.Backward(scopes) {
 			if !done {
 				for _, node := range slices.Clone(scope.nodes()) {
 					if discardErr := format.Discard(scope.Part, node); err == nil {

@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.2.0 — 2026-12-11
+
+### Added
+
+- `ListLevel.Hanging` is the room the symbol or the number of a list has before the
+  text. A long pattern, such as "Chapter %", needs more than the usual 0.635 cm, or the
+  text of the item starts further right than `Indent`. A hanging larger than the indent
+  makes `Save` return `ErrInvalidStyle`.
+
+### Changed
+
+- Large documents are much faster to build: the cost now grows with the size of the
+  document, not with its square. `RepeatRow` with 16,000 rows takes about a tenth of the
+  time and a small part of the memory it took, and adding 16,000 paragraphs one by one is
+  ten to fifteen times faster. `AddRow` on a table that was already in the document no
+  longer reads the whole table for each row: 8,000 rows went from seconds to a few
+  hundredths of one. What is written is the same, byte for byte.
+- Long documents written by an editor, with thousands of paragraphs and of automatic
+  styles, are faster to work on. In one of 16,000 paragraphs, reading the style and the
+  heading level of every paragraph went from about a second to a few hundredths, each
+  picture added to an `.odt` from 0.14 s to 3 ms, `Sections` and `AddSection` of an `.odt`
+  from 0.15 s to less than 10 ms, and saving it with a table of contents takes a third
+  of the time or less.
+- `Limits.MaxRatio` applies to parts above 16 MiB, not 1 MiB. A long document of similar
+  rows or paragraphs compresses hundreds to one in a few megabytes, and a document
+  written by the library itself could be refused when opened again. The limits on the
+  size of each part and of the whole content still protect against a zip bomb.
+
+### Fixed
+
+- `RepeatRow` returns `ErrUnsupported` instead of panicking for a mark in a row written
+  straight inside a cell, with no table of its own, as a damaged or crafted file may have.
+
 ## 1.1.0 — 2026-12-05
 
 ### Added

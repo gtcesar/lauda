@@ -559,13 +559,14 @@ steps.AddItem(1).AddText("Use the same maker.") // one level in
 ```
 
 - A list may say how each depth looks: a symbol, or a number with its format and the text
-  around it.
+  around it. `Indent` is where the text starts and `Hanging` the room the number has
+  before it, which a long one needs.
 
   ```go
   body.AddList(lauda.ListStyle{Kind: lauda.Numbers, Levels: []lauda.ListLevel{
-  	{Format: lauda.FormatUpperRoman, Pattern: "Chapter %"},
-  	{Format: lauda.FormatDecimal, Parents: true}, // I.1., I.2.
-  	{Bullet: "–"},
+  	{Format: lauda.FormatUpperRoman, Pattern: "Chapter %", Indent: lauda.Cm(3), Hanging: lauda.Cm(2.5)},
+  	{Format: lauda.FormatDecimal, Parents: true, Indent: lauda.Cm(4)}, // I.1., I.2.
+  	{Bullet: "–", Indent: lauda.Cm(5)},
   }})
   ```
 - A style is found by its name or id; `doc.Styles()` lists them.
@@ -755,6 +756,22 @@ One test checks what is written against the schemas of the two formats. It needs
 
 ```bash
 LAUDA_DOCX_XSD=path/to/all.xsd LAUDA_ODT_RNG=path/to/OpenDocument-v1.4-schema.rng go test ./...
+```
+
+Another test cuts, repeats and moves the elements of the test files around, and checks
+that nothing panics and that what is saved opens again. It tries a small fixed set on
+every run; ask for more, for another set, or for documents of your own to be mutated
+too, before a release:
+
+```bash
+LAUDA_MUTATIONS=2000 LAUDA_MUTATION_SEED=7 go test -run Mutated -timeout 30m .
+LAUDA_MUTATIONS=100 LAUDA_CORPUS=/some/folder go test -run Mutated -timeout 30m .
+```
+
+The benchmarks show whether the cost still grows in line with the size of the document:
+
+```bash
+go test -run '^$' -bench . -benchmem
 ```
 
 ## 📜 License

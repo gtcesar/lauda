@@ -342,6 +342,9 @@ func (b *builder) textProps(s lauda.TextStyle) *xmltree.Node {
 	}
 	if s.Language != "" {
 		code, country := document.Language(s.Language)
+		// A region written in digits, as in "es-419", goes where a country does:
+		// LibreOffice reads it there, and loses it if it comes in
+		// style:rfc-language-tag, the way it writes one itself.
 		if country == "" {
 			country = "none"
 		}
@@ -448,12 +451,19 @@ func (c *container) end() *xmltree.Node {
 	if !c.body {
 		return c.before
 	}
-	for _, child := range c.parent.Children() {
-		if child.Name().Prefix == "table" && slices.Contains(epilogue, child.Name().Local) {
-			return child
+	// From the end, where they are: a long document is not read whole for each
+	// block added to it.
+	var first *xmltree.Node
+	for child := range c.parent.Backward() {
+		if child.Kind() != xmltree.ElementKind {
+			continue
 		}
+		if child.Name().Prefix != "table" || !slices.Contains(epilogue, child.Name().Local) {
+			break
+		}
+		first = child
 	}
-	return nil
+	return first
 }
 
 // last is the element a new block would follow.
@@ -468,16 +478,16 @@ func (c *container) last() *xmltree.Node {
 		return previousElement(c.anchor.Node)
 	}
 	end := c.end()
-	var found *xmltree.Node
-	for _, child := range c.parent.Children() {
-		if child == end {
-			break
-		}
-		if child.Kind() == xmltree.ElementKind {
-			found = child
+	passed := end == nil
+	for child := range c.parent.Backward() {
+		switch {
+		case !passed:
+			passed = child == end
+		case child.Kind() == xmltree.ElementKind:
+			return child
 		}
 	}
-	return found
+	return nil
 }
 
 func (c *container) add(block *xmltree.Node) {

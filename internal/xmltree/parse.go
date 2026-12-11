@@ -54,7 +54,7 @@ func Parse(data []byte) (*Document, error) {
 		switch {
 		case len(open) > 0:
 			parent := open[len(open)-1]
-			node.parent = parent
+			node.parent, node.at = parent, len(parent.children)
 			parent.children = append(parent.children, node)
 		case doc.root == nil:
 			doc.before = append(doc.before, node)

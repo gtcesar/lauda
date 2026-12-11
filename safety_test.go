@@ -234,3 +234,18 @@ func TestStoriesAreNotRepeated(t *testing.T) {
 		t.Errorf("text = %q", got)
 	}
 }
+
+// A long document of similar paragraphs compresses hundreds to one: the limit
+// against zip bombs must not refuse what the library itself wrote.
+func TestLongRepetitiveDocumentOpensAgain(t *testing.T) {
+	formats(t, func(t *testing.T, doc lauda.Editor, reopen func() lauda.Editor) {
+		body := template(t, doc)
+		for range 40_000 {
+			body.AddText("The same line, again and again.")
+		}
+		text, err := reopen().Text()
+		if err != nil || strings.Count(text, "\n") != 39_999 {
+			t.Errorf("%d line breaks, %v; want 39999", strings.Count(text, "\n"), err)
+		}
+	})
+}
